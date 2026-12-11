@@ -31,13 +31,27 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
 
+      - name: Prepare output folder
+        run: |
+          if [ -d "dist-static" ]; then
+            mv dist-static pages-out
+          elif [ -d "static/dist" ]; then
+            mv static/dist pages-out
+          elif [ -d "dist" ]; then
+            mv dist pages-out
+          else
+            echo "Build folders found:"
+            find . -maxdepth 3 -name "index.html"
+            exit 1
+          fi
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v4
         with:
-          path: './dist'
+          path: './pages-out'
 
       - name: Deploy to GitHub Pages
         id: deployment
