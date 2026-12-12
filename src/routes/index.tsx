@@ -8,10 +8,22 @@ import {
   ShoppingBag,
   Megaphone,
   Phone,
+  Ticket,
+  Bot,
   TrainFront,
   Bus,
   MapPin,
+  Search,
+  Coins,
+  Zap,
+  Fuel,
+  LandPlot,
+  Scale,
+  Laptop,
+  Smartphone,
   Flame,
+  Calculator,
+  ChevronRight,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -28,9 +40,7 @@ import { MarqueeBar } from "@/components/app/MarqueeBar";
 import { ScheduleSection } from "@/components/app/ScheduleSection";
 import { LiveBoard } from "@/components/app/LiveBoard";
 import { NotificationsBell } from "@/components/app/NotificationsSection";
-import { orderedSections } from "@/lib/section-rules";
 import { AudioSection } from "@/components/app/AudioSection";
-import { Button } from "@/components/ui/button";
 import { RouteNewsSection } from "@/components/app/RouteNewsSection";
 
 export const Route = createFileRoute("/")({
@@ -55,72 +65,44 @@ export const Route = createFileRoute("/")({
   component: Home,
 });
 
-type WebNavItem = {
+type GridMenuItem = {
   key: string;
-  to: "/demu" | "/bus" | "/travel" | "/phones" | "/public-voice" | "/shopping" | "/update-news";
+  to:
+    | "/demu"
+    | "/bus"
+    | "/travel"
+    | "/phones"
+    | "/public-voice"
+    | "/shopping"
+    | "/update-news"
+    | "/mobile-operators"
+    | "/lottery"
+    | "/ask-ai"
+    | "/gold-calculator"
+    | "/electricity-calculator"
+    | "/fuel-calculator"
+    | "/land-calculator"
+    | "/law-sections"
+    | "/pc-guide"
+    | "/calculations";
   label: string;
-  description: string;
   icon: LucideIcon;
-  badgeColor: string;
 };
 
-const WEB_SERVICES: WebNavItem[] = [
-  {
-    key: "demu",
-    to: "/demu",
-    label: "DEMU ရထားအချိန်ဇယား",
-    description: "အမြန်ရထား အချိန်နှင့် လက်မှတ်ခများ",
-    icon: TrainFront,
-    badgeColor: "bg-sky-100 text-sky-700",
-  },
-  {
-    key: "bus",
-    to: "/bus",
-    label: "အဝေးပြေး ယာဉ်လိုင်းများ",
-    description: "ကားဂိတ်များနှင့် ထွက်ခွာချိန် စာရင်း",
-    icon: Bus,
-    badgeColor: "bg-indigo-100 text-indigo-700",
-  },
-  {
-    key: "travel",
-    to: "/travel",
-    label: "ခရီးသွားလမ်းညွှန် & တည်းခိုခန်း",
-    description: "ဒေသတွင်း လမ်းညွှန်နှင့် ဝန်ဆောင်မှုများ",
-    icon: MapPin,
-    badgeColor: "bg-emerald-100 text-emerald-700",
-  },
-  {
-    key: "phones",
-    to: "/phones",
-    label: "အရေးကြီး ဖုန်းနံပါတ်များ",
-    description: "ဘူတာရုံ၊ ဆေးရုံနှင့် ဝန်ဆောင်မှုဖုန်းများ",
-    icon: Phone,
-    badgeColor: "bg-teal-100 text-teal-700",
-  },
-  {
-    key: "voice",
-    to: "/public-voice",
-    label: "ပြည်သူ့အသံ & အကြံပြုချက်",
-    description: "ခရီးသွားပြည်သူများ၏ မျှဝေမှုများ",
-    icon: Megaphone,
-    badgeColor: "bg-amber-100 text-amber-700",
-  },
-  {
-    key: "shopping",
-    to: "/shopping",
-    label: "ဒေသထွက်ကုန် ဈေးရောင်း/ဝယ်",
-    description: "မိုးညှင်းဒေသတွင်း အရောင်းအဝယ်ကဏ္ဍ",
-    icon: ShoppingBag,
-    badgeColor: "bg-rose-100 text-rose-700",
-  },
-  {
-    key: "news",
-    to: "/update-news",
-    label: "လမ်းပန်းဆက်သွယ်ရေး သတင်းများ",
-    description: "နောက်ဆုံးရ ခရီးစဉ်နှင့် လမ်းအခြေအနေ",
-    icon: Flame,
-    badgeColor: "bg-red-100 text-red-700",
-  },
+// အသုံးများသော ဝန်ဆောင်မှုများ (4-Column Grid)
+const FREQUENT_ITEMS: GridMenuItem[] = [
+  { key: "phones", to: "/phones", label: "ဖုန်းနံပါတ်များ", icon: Phone },
+  { key: "voice", to: "/public-voice", label: "ပြည်သူ့အသံ", icon: Megaphone },
+  { key: "shopping", to: "/shopping", label: "ဈေးရောင်း/ဝယ်", icon: ShoppingBag },
+  { key: "news", to: "/update-news", label: "လမ်းသတင်း", icon: Flame },
+  { key: "operators", to: "/mobile-operators", label: "အော်ပရေတာ", icon: Smartphone },
+  { key: "gold", to: "/gold-calculator", label: "ရွှေဈေးတွက်", icon: Coins },
+  { key: "meter", to: "/electricity-calculator", label: "မီတာခတွက်", icon: Zap },
+  { key: "fuel", to: "/fuel-calculator", label: "စက်သုံးဆီ", icon: Fuel },
+  { key: "land", to: "/land-calculator", label: "မြေတိုင်းတွက်", icon: LandPlot },
+  { key: "law", to: "/law-sections", label: "ဥပဒေရေးရာ", icon: Scale },
+  { key: "pc", to: "/pc-guide", label: "PC လမ်းညွှန်", icon: Laptop },
+  { key: "more", to: "/calculations", label: "တွက်နည်းစုံ", icon: Calculator },
 ];
 
 const EMPTY: AppBundle = {
@@ -141,6 +123,13 @@ const EMPTY: AppBundle = {
   fetchedAt: "",
 };
 
+function getGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return "မင်္ဂလာ နံနက်ခင်းပါ";
+  if (hour < 17) return "မင်္ဂလာ နေ့လယ်ခင်းပါ";
+  return "မင်္ဂလာ ညချမ်းပါ";
+}
+
 function Home() {
   useVersionCheck();
   const hydrated = useHydrated();
@@ -148,6 +137,7 @@ function Home() {
   const { data, loading, refresh } = useCached<AppBundle>("app-bundle", fetchAppBundle);
   const bundle = data ?? EMPTY;
   const [viewers, setViewers] = useState<number | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -202,126 +192,206 @@ function Home() {
     };
   }, [refresh]);
 
-  const sections = orderedSections(bundle.sections).filter((s) => s.is_visible);
+  const filteredItems = searchQuery.trim()
+    ? FREQUENT_ITEMS.filter((i) => i.label.toLowerCase().includes(searchQuery.trim().toLowerCase()))
+    : FREQUENT_ITEMS;
+
+  const scrollToSchedule = () => {
+    document.getElementById("schedule-section")?.scrollIntoView({ behavior: "smooth" });
+  };
 
   return (
-    <div className="min-h-screen bg-slate-50/70 text-foreground flex flex-col">
-      {/* Website Top Header */}
-      <header className="surface-header sticky top-0 z-30 border-b border-white/15 px-4 py-3.5 shadow-sm">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="text-2xl">🚆</span>
-            <div className="min-w-0">
-              <h1 className="truncate text-base sm:text-lg font-bold text-primary-foreground">
-                မိုးညှင်း - မြစ်ကြီးနား ရထားခရီးစဉ်
-              </h1>
-              <p className="truncate text-xs text-primary-foreground/85">
-                ရထားအချိန်ဇယား · ဘူတာစာရင်း · လက်မှတ်ခနှင့် ခရီးသွားလမ်းညွှန်
-              </p>
+    <div className="min-h-screen bg-gradient-to-b from-[#d8ecff] via-[#eef6ff] to-[#f5f8fc] pb-12 text-slate-800">
+      {/* Top Bar (KPay Style Greeting + Search Capsule) */}
+      <header className="sticky top-0 z-30 bg-[#d8ecff]/90 backdrop-blur-md px-3.5 py-3">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-2.5">
+          {/* Logo & Greeting */}
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="flex size-9 items-center justify-center rounded-full bg-white shadow-sm text-lg">
+              🚆
             </div>
+            <span className="text-sm font-bold text-[#0b3c78] tracking-tight">
+              {getGreeting()}
+            </span>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Search Capsule + Notifications */}
+          <div className="flex items-center gap-1.5 flex-1 max-w-[230px] sm:max-w-xs justify-end">
+            <div className="relative flex-1">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="ဝန်ဆောင်မှု ရှာဖွေရန်..."
+                className="w-full rounded-full bg-white/85 border border-blue-200/80 pl-3.5 pr-8 py-1.5 text-xs text-slate-700 placeholder:text-slate-400 shadow-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-400"
+              />
+              <Search className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[#0b5ed7]" />
+            </div>
             {hydrated ? <NotificationsBell rows={bundle.notifications} /> : null}
-            <span className="hidden sm:flex items-center gap-1.5 rounded-full bg-card/90 px-3 py-1 text-xs font-semibold text-primary">
-              <Eye className="size-3.5" />
-              {viewers === null ? "…" : mmNum(viewers.toLocaleString("en-US"))} ဦး
-            </span>
-            <span
-              className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
-                online ? "bg-leaf text-leaf-foreground" : "bg-muted text-muted-foreground"
-              }`}
-            >
-              {online ? <Wifi className="size-3.5" /> : <WifiOff className="size-3.5" />}
-              {online ? "Online" : "Offline"}
-            </span>
           </div>
         </div>
       </header>
 
       <MarqueeBar items={bundle.marquees} position="top" />
 
-      {/* Main Website Content */}
-      <main className="mx-auto w-full max-w-5xl flex-1 space-y-8 px-4 py-6">
-        {!online && bundle.fetchedAt ? (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
-            အင်တာနက် ချိတ်ဆက်မှု မရှိပါ။ နောက်ဆုံး သိမ်းဆည်းထားသော အချက်အလက်များကို ပြသနေပါသည်။
-          </div>
-        ) : null}
+      <main className="mx-auto max-w-3xl space-y-4 px-3.5 pt-1">
+        {/* 1. Royal Blue Hero Card (KPay e-Wallet Card Style) */}
+        <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0052d4] via-[#0d6efd] to-[#003b99] p-5 text-white shadow-lg shadow-blue-900/15">
+          {/* Decorative Wave Circles */}
+          <div className="pointer-events-none absolute -right-10 -top-12 size-44 rounded-full bg-white/10 blur-xl" />
+          <div className="pointer-events-none absolute -bottom-14 left-10 size-40 rounded-full bg-cyan-300/15 blur-xl" />
 
-        {/* 1. Primary Train Schedule & Live Board */}
-        <section id="schedule" className="space-y-4">
-          <div className="flex items-center justify-between border-b pb-2">
-            <div className="flex items-center gap-2">
-              <span className="h-5 w-1.5 rounded-full bg-leaf" />
-              <h2 className="text-lg font-bold text-primary">ရထားအချိန်ဇယားနှင့် လက်မှတ်ခ</h2>
+          <div className="relative flex items-start justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-blue-100">
+              <span>မိုးညှင်း - မြစ်ကြီးနား ရထားခရီးစဉ်</span>
+              <Eye className="size-3.5 text-blue-200" />
             </div>
-            <Button
-              variant="outline"
-              size="sm"
+
+            {/* Online / Offline Status Pill (Like Stars: 5 >) */}
+            <div className="flex items-center gap-1 rounded-full bg-white/20 backdrop-blur-xs px-2.5 py-1 text-[11px] font-semibold text-white border border-white/20">
+              {online ? (
+                <>
+                  <Wifi className="size-3 text-emerald-300" />
+                  <span>Online</span>
+                </>
+              ) : (
+                <>
+                  <WifiOff className="size-3 text-amber-300" />
+                  <span>Offline</span>
+                </>
+              )}
+              <ChevronRight className="size-3 opacity-80" />
+            </div>
+          </div>
+
+          {/* Main Big Counter (Like 3.00 >) */}
+          <div className="relative mt-2.5 flex items-baseline gap-2">
+            <span className="text-3xl sm:text-4xl font-extrabold tracking-tight">
+              {viewers === null ? "…" : mmNum(viewers.toLocaleString("en-US"))}
+            </span>
+            <span className="text-sm font-semibold text-blue-100">ဦး ကြည့်ရှုပြီး</span>
+          </div>
+
+          <div className="relative mt-2.5 flex items-center justify-between text-xs text-blue-100/90">
+            <span>ရထားအချိန်ဇယား · ဘူတာစာရင်း · လက်မှတ်ခ</span>
+            <button
+              type="button"
               onClick={() => void refresh()}
               disabled={loading}
-              className="h-8 text-xs"
+              className="flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-medium hover:bg-white/25 transition"
             >
-              <RefreshCw className={`mr-1.5 size-3.5 ${loading ? "animate-spin" : ""}`} />
-              အချက်အလက်သစ်ရယူရန်
-            </Button>
+              <RefreshCw className={`size-3 ${loading ? "animate-spin" : ""}`} />
+              <span>ပြန်စစ်ရန်</span>
+            </button>
           </div>
-
-          <ScheduleSection trains={bundle.trains} stations={bundle.stations} />
-          <LiveBoard trains={bundle.trains} notices={bundle.liveNotices} settings={bundle.liveSettings} />
         </section>
 
-        {/* 2. Audio Announcements (If active) */}
-        {sections.some((s) => s.key === "audio") && bundle.audios.length > 0 ? (
-          <section id="audio" className="space-y-3">
-            <div className="flex items-center gap-2 border-b pb-2">
-              <span className="h-5 w-1.5 rounded-full bg-leaf" />
-              <h2 className="text-lg font-bold text-primary">အသံလွှင့် ကြေညာချက်များ</h2>
-            </div>
-            <AudioSection audios={bundle.audios} />
-          </section>
-        ) : null}
+        {/* 2. Quick 4-Action White Bar (Like ငွေသွင်း / ငွေထုတ် / ငွေလွှဲ / Scan) */}
+        <section className="rounded-2xl bg-white/90 backdrop-blur-xs px-2 py-4 shadow-sm border border-blue-100/80">
+          <div className="grid grid-cols-4 gap-1 text-center">
+            <button
+              type="button"
+              onClick={scrollToSchedule}
+              className="group flex flex-col items-center gap-2 focus:outline-none"
+            >
+              <div className="flex size-11 items-center justify-center rounded-xl bg-[#eef6ff] text-[#0d6efd] transition group-hover:scale-105 group-active:scale-95">
+                <TrainFront className="size-5 stroke-[2.2]" />
+              </div>
+              <span className="text-xs font-bold text-slate-700">ရထားဇယား</span>
+            </button>
 
-        {/* 3. Clean Website Directory / Services */}
-        <section className="space-y-4">
-          <div className="flex items-center gap-2 border-b pb-2">
-            <span className="h-5 w-1.5 rounded-full bg-primary" />
-            <h2 className="text-lg font-bold text-primary">ခရီးသွားနှင့် ဒေသတွင်း ဝန်ဆောင်မှုများ</h2>
+            <Link
+              to="/demu"
+              className="group flex flex-col items-center gap-2"
+            >
+              <div className="flex size-11 items-center justify-center rounded-xl bg-[#eef6ff] text-[#0d6efd] transition group-hover:scale-105 group-active:scale-95">
+                <Ticket className="size-5 stroke-[2.2]" />
+              </div>
+              <span className="text-xs font-bold text-slate-700">DEMU ရထား</span>
+            </Link>
+
+            <Link
+              to="/bus"
+              className="group flex flex-col items-center gap-2"
+            >
+              <div className="flex size-11 items-center justify-center rounded-xl bg-[#eef6ff] text-[#0d6efd] transition group-hover:scale-105 group-active:scale-95">
+                <Bus className="size-5 stroke-[2.2]" />
+              </div>
+              <span className="text-xs font-bold text-slate-700">အဝေးပြေးကား</span>
+            </Link>
+
+            <Link
+              to="/travel"
+              className="group flex flex-col items-center gap-2"
+            >
+              <div className="flex size-11 items-center justify-center rounded-xl bg-[#eef6ff] text-[#0d6efd] transition group-hover:scale-105 group-active:scale-95">
+                <MapPin className="size-5 stroke-[2.2]" />
+              </div>
+              <span className="text-xs font-bold text-slate-700">ခရီးလမ်းညွှန်</span>
+            </Link>
+          </div>
+        </section>
+
+        {/* 3. Frequent Services 4-Column White Card (Like အသုံးများသော) */}
+        <section className="rounded-2xl bg-white/95 px-3.5 py-4 shadow-sm border border-blue-100/80">
+          <div className="mb-4 flex flex-col items-center">
+            <h2 className="text-sm font-extrabold text-slate-800">အသုံးများသော</h2>
+            <span className="mt-1 h-1 w-6 rounded-full bg-[#0d6efd]" />
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {WEB_SERVICES.map((item) => {
+          <div className="grid grid-cols-4 gap-y-5 gap-x-1.5 text-center">
+            {filteredItems.map((item) => {
               const Icon = item.icon;
               return (
                 <Link
                   key={item.key}
                   to={item.to}
-                  className="group flex items-start gap-3.5 rounded-xl border bg-card p-4 shadow-sm transition hover:border-primary/40 hover:shadow-md"
+                  className="group flex flex-col items-center gap-2"
                 >
-                  <div className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${item.badgeColor}`}>
-                    <Icon className="size-5" />
+                  <div className="flex size-11 items-center justify-center rounded-full bg-[#f0f7ff] text-[#0d6efd] transition group-hover:bg-[#0d6efd] group-hover:text-white group-active:scale-95">
+                    <Icon className="size-5 stroke-[2]" />
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <h3 className="text-sm font-bold text-foreground group-hover:text-primary transition-colors">
-                      {item.label}
-                    </h3>
-                    <p className="mt-0.5 text-xs text-muted-foreground leading-relaxed">
-                      {item.description}
-                    </p>
-                  </div>
+                  <span className="line-clamp-2 text-[11px] sm:text-xs font-semibold text-slate-700 leading-tight">
+                    {item.label}
+                  </span>
                 </Link>
               );
             })}
           </div>
         </section>
 
-        {/* 4. Route News */}
+        {/* 4. Train Schedule & Live Board Section */}
+        <section id="schedule-section" className="space-y-3 pt-1">
+          <div className="flex items-center gap-2 px-1">
+            <span className="h-4 w-1 rounded-full bg-[#0d6efd]" />
+            <h2 className="text-sm font-extrabold text-[#0b3c78]">
+              ရထားအချိန်ဇယားနှင့် လက်မှတ်ခ
+            </h2>
+          </div>
+          <ScheduleSection trains={bundle.trains} stations={bundle.stations} />
+          <LiveBoard
+            trains={bundle.trains}
+            notices={bundle.liveNotices}
+            settings={bundle.liveSettings}
+          />
+        </section>
+
+        {/* 5. Audio & Route News (If available) */}
+        {bundle.audios.length > 0 ? (
+          <section className="space-y-2.5">
+            <div className="flex items-center gap-2 px-1">
+              <span className="h-4 w-1 rounded-full bg-[#0d6efd]" />
+              <h2 className="text-sm font-extrabold text-[#0b3c78]">အသံလွှင့် ကြေညာချက်များ</h2>
+            </div>
+            <AudioSection audios={bundle.audios} />
+          </section>
+        ) : null}
+
         {bundle.routeNews && bundle.routeNews.length > 0 ? (
-          <section id="route_news" className="space-y-3">
-            <div className="flex items-center gap-2 border-b pb-2">
-              <span className="h-5 w-1.5 rounded-full bg-leaf" />
-              <h2 className="text-lg font-bold text-primary">လမ်းကြောင်းဆိုင်ရာ နောက်ဆုံးရသတင်းများ</h2>
+          <section className="space-y-2.5">
+            <div className="flex items-center gap-2 px-1">
+              <span className="h-4 w-1 rounded-full bg-[#0d6efd]" />
+              <h2 className="text-sm font-extrabold text-[#0b3c78]">လမ်းကြောင်းဆိုင်ရာ သတင်းများ</h2>
             </div>
             <RouteNewsSection rows={bundle.routeNews} />
           </section>
@@ -329,14 +399,6 @@ function Home() {
       </main>
 
       <MarqueeBar items={bundle.marquees} position="bottom" />
-
-      {/* Clean Website Footer */}
-      <footer className="border-t bg-card py-6 px-4 text-center text-xs text-muted-foreground">
-        <div className="mx-auto max-w-5xl space-y-1">
-          <p className="font-semibold text-foreground">မိုးညှင်း - မြစ်ကြီးနား ရထားခရီးစဉ် အချက်အလက်ဝက်ဘ်ဆိုက်</p>
-          <p>ခရီးသွားပြည်သူများ အဆင်ပြေချောမွေ့စေရန် အချိန်နှင့်တစ်ပြေးညီ မျှဝေပေးနေပါသည်။</p>
-        </div>
-      </footer>
     </div>
   );
 }
