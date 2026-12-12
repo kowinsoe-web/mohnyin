@@ -9,7 +9,6 @@ import {
   Megaphone,
   Phone,
   Ticket,
-  Bot,
   TrainFront,
   Bus,
   MapPin,
@@ -235,9 +234,8 @@ function Home() {
       <MarqueeBar items={bundle.marquees} position="top" />
 
       <main className="mx-auto max-w-3xl space-y-4 px-3.5 pt-1">
-        {/* 1. Royal Blue Hero Card (KPay e-Wallet Card Style) */}
+        {/* 1. Royal Blue Hero Card */}
         <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0052d4] via-[#0d6efd] to-[#003b99] p-5 text-white shadow-lg shadow-blue-900/15">
-          {/* Decorative Wave Circles */}
           <div className="pointer-events-none absolute -right-10 -top-12 size-44 rounded-full bg-white/10 blur-xl" />
           <div className="pointer-events-none absolute -bottom-14 left-10 size-40 rounded-full bg-cyan-300/15 blur-xl" />
 
@@ -247,7 +245,6 @@ function Home() {
               <Eye className="size-3.5 text-blue-200" />
             </div>
 
-            {/* Online / Offline Status Pill (Like Stars: 5 >) */}
             <div className="flex items-center gap-1 rounded-full bg-white/20 backdrop-blur-xs px-2.5 py-1 text-[11px] font-semibold text-white border border-white/20">
               {online ? (
                 <>
@@ -264,7 +261,6 @@ function Home() {
             </div>
           </div>
 
-          {/* Main Big Counter (Like 3.00 >) */}
           <div className="relative mt-2.5 flex items-baseline gap-2">
             <span className="text-3xl sm:text-4xl font-extrabold tracking-tight">
               {viewers === null ? "…" : mmNum(viewers.toLocaleString("en-US"))}
@@ -286,7 +282,7 @@ function Home() {
           </div>
         </section>
 
-        {/* 2. Quick 4-Action White Bar (Like ငွေသွင်း / ငွေထုတ် / ငွေလွှဲ / Scan) */}
+        {/* 2. Quick 4-Action White Bar */}
         <section className="rounded-2xl bg-white/90 backdrop-blur-xs px-2 py-4 shadow-sm border border-blue-100/80">
           <div className="grid grid-cols-4 gap-1 text-center">
             <button
@@ -300,30 +296,21 @@ function Home() {
               <span className="text-xs font-bold text-slate-700">ရထားဇယား</span>
             </button>
 
-            <Link
-              to="/demu"
-              className="group flex flex-col items-center gap-2"
-            >
+            <Link to="/demu" className="group flex flex-col items-center gap-2">
               <div className="flex size-11 items-center justify-center rounded-xl bg-[#eef6ff] text-[#0d6efd] transition group-hover:scale-105 group-active:scale-95">
                 <Ticket className="size-5 stroke-[2.2]" />
               </div>
               <span className="text-xs font-bold text-slate-700">DEMU ရထား</span>
             </Link>
 
-            <Link
-              to="/bus"
-              className="group flex flex-col items-center gap-2"
-            >
+            <Link to="/bus" className="group flex flex-col items-center gap-2">
               <div className="flex size-11 items-center justify-center rounded-xl bg-[#eef6ff] text-[#0d6efd] transition group-hover:scale-105 group-active:scale-95">
                 <Bus className="size-5 stroke-[2.2]" />
               </div>
               <span className="text-xs font-bold text-slate-700">အဝေးပြေးကား</span>
             </Link>
 
-            <Link
-              to="/travel"
-              className="group flex flex-col items-center gap-2"
-            >
+            <Link to="/travel" className="group flex flex-col items-center gap-2">
               <div className="flex size-11 items-center justify-center rounded-xl bg-[#eef6ff] text-[#0d6efd] transition group-hover:scale-105 group-active:scale-95">
                 <MapPin className="size-5 stroke-[2.2]" />
               </div>
@@ -332,7 +319,23 @@ function Home() {
           </div>
         </section>
 
-        {/* 3. Frequent Services 4-Column White Card (Like အသုံးများသော) */}
+        {/* 3. Train Schedule & Search (Moved ABOVE အသုံးများသော) */}
+        <section id="schedule-section" className="space-y-3 pt-1">
+          <div className="flex items-center gap-2 px-1">
+            <span className="h-4 w-1 rounded-full bg-[#0d6efd]" />
+            <h2 className="text-sm font-extrabold text-[#0b3c78]">
+              ရထားအချိန်ဇယားနှင့် လက်မှတ်ခ
+            </h2>
+          </div>
+          <ScheduleSection trains={bundle.trains} stations={bundle.stations} />
+          <LiveBoard
+            trains={bundle.trains}
+            notices={bundle.liveNotices}
+            settings={bundle.liveSettings}
+          />
+        </section>
+
+        {/* 4. Frequent Services 4-Column White Card (အသုံးများသော) */}
         <section className="rounded-2xl bg-white/95 px-3.5 py-4 shadow-sm border border-blue-100/80">
           <div className="mb-4 flex flex-col items-center">
             <h2 className="text-sm font-extrabold text-slate-800">အသုံးများသော</h2>
@@ -358,22 +361,6 @@ function Home() {
               );
             })}
           </div>
-        </section>
-
-        {/* 4. Train Schedule & Live Board Section */}
-        <section id="schedule-section" className="space-y-3 pt-1">
-          <div className="flex items-center gap-2 px-1">
-            <span className="h-4 w-1 rounded-full bg-[#0d6efd]" />
-            <h2 className="text-sm font-extrabold text-[#0b3c78]">
-              ရထားအချိန်ဇယားနှင့် လက်မှတ်ခ
-            </h2>
-          </div>
-          <ScheduleSection trains={bundle.trains} stations={bundle.stations} />
-          <LiveBoard
-            trains={bundle.trains}
-            notices={bundle.liveNotices}
-            settings={bundle.liveSettings}
-          />
         </section>
 
         {/* 5. Audio & Route News (If available) */}
