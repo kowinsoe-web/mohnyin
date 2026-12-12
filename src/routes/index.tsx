@@ -46,18 +46,18 @@ export const Route = createFileRoute("/")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "မိုးညှင်း ရထားခရီးစဉ် | အချိန်ဇယားနှင့် လက်မှတ်ခ" },
+      { title: "မိုးညှင်း-မြစ်ကြီးနား-မိုးညှင်းရထားခရီးစဥ် | အချိန်ဇယားနှင့် လက်မှတ်ခ" },
       {
         name: "description",
         content:
-          "မိုးညှင်း ရထားအချိန်ဇယား၊ လက်မှတ်ခ၊ DEMU နှင့် အဝေးပြေး ယာဉ်လိုင်းအချိန်ဇယား။",
+          "မိုးညှင်း-မြစ်ကြီးနား-မိုးညှင်းရထားခရီးစဥ် အချိန်ဇယား၊ လက်မှတ်ခ၊ DEMU နှင့် အဝေးပြေး ယာဉ်လိုင်းအချိန်ဇယား။",
       },
-      { property: "og:title", content: "မိုးညှင်း ရထားခရီးစဉ် | အချိန်ဇယားနှင့် လက်မှတ်ခ" },
+      { property: "og:title", content: "မိုးညှင်း-မြစ်ကြီးနား-မိုးညှင်းရထားခရီးစဥ် | အချိန်ဇယားနှင့် လက်မှတ်ခ" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       {
         property: "og:description",
-        content: "မိုးညှင်း ရထားအချိန်ဇယား၊ လက်မှတ်ခ၊ DEMU နှင့် အဝေးပြေး ယာဉ်လိုင်းအချိန်ဇယား။",
+        content: "မိုးညှင်း-မြစ်ကြီးနား-မိုးညှင်းရထားခရီးစဥ် အချိန်ဇယား၊ လက်မှတ်ခ၊ DEMU နှင့် အဝေးပြေး ယာဉ်လိုင်းအချိန်ဇယား။",
       },
     ],
   }),
@@ -201,10 +201,9 @@ function Home() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-[#d8ecff] via-[#eef6ff] to-[#f5f8fc] pb-12 text-slate-800">
-      {/* Top Bar (KPay Style Greeting + Search Capsule) */}
+      {/* Top Bar */}
       <header className="sticky top-0 z-30 bg-[#d8ecff]/90 backdrop-blur-md px-3.5 py-3">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-2.5">
-          {/* Logo & Greeting */}
           <div className="flex items-center gap-2 shrink-0">
             <div className="flex size-9 items-center justify-center rounded-full bg-white shadow-sm text-lg">
               🚆
@@ -214,7 +213,6 @@ function Home() {
             </span>
           </div>
 
-          {/* Search Capsule + Notifications */}
           <div className="flex items-center gap-1.5 flex-1 max-w-[230px] sm:max-w-xs justify-end">
             <div className="relative flex-1">
               <input
@@ -241,11 +239,11 @@ function Home() {
 
           <div className="relative flex items-start justify-between gap-2">
             <div className="flex items-center gap-1.5 text-xs font-medium text-blue-100">
-              <span>မိုးညှင်း - မြစ်ကြီးနား ရထားခရီးစဉ်</span>
-              <Eye className="size-3.5 text-blue-200" />
+              <span>မိုးညှင်း-မြစ်ကြီးနား-မိုးညှင်းရထားခရီးစဥ်</span>
+              <Eye className="size-3.5 shrink-0 text-blue-200" />
             </div>
 
-            <div className="flex items-center gap-1 rounded-full bg-white/20 backdrop-blur-xs px-2.5 py-1 text-[11px] font-semibold text-white border border-white/20">
+            <div className="flex shrink-0 items-center gap-1 rounded-full bg-white/20 backdrop-blur-xs px-2.5 py-1 text-[11px] font-semibold text-white border border-white/20">
               {online ? (
                 <>
                   <Wifi className="size-3 text-emerald-300" />
@@ -319,7 +317,7 @@ function Home() {
           </div>
         </section>
 
-        {/* 3. Train Schedule & Search (Moved ABOVE အသုံးများသော) */}
+        {/* 3. Train Schedule & Search */}
         <section id="schedule-section" className="space-y-3 pt-1">
           <div className="flex items-center gap-2 px-1">
             <span className="h-4 w-1 rounded-full bg-[#0d6efd]" />
@@ -335,7 +333,7 @@ function Home() {
           />
         </section>
 
-        {/* 4. Frequent Services 4-Column White Card (အသုံးများသော) */}
+        {/* 4. Frequent Services 4-Column White Card */}
         <section className="rounded-2xl bg-white/95 px-3.5 py-4 shadow-sm border border-blue-100/80">
           <div className="mb-4 flex flex-col items-center">
             <h2 className="text-sm font-extrabold text-slate-800">အသုံးများသော</h2>
