@@ -17,6 +17,45 @@ type Match = {
   to: TrainWithStops["stops"][number];
 };
 
+const TRAIN_COLOR_THEMES = [
+  {
+    circle: "bg-gradient-to-br from-blue-600 to-cyan-500 text-white shadow-blue-500/30",
+    ring: "ring-blue-300",
+    text: "text-blue-700",
+    header: "from-blue-600 to-cyan-500",
+  },
+  {
+    circle: "bg-gradient-to-br from-emerald-600 to-teal-500 text-white shadow-emerald-500/30",
+    ring: "ring-emerald-300",
+    text: "text-emerald-700",
+    header: "from-emerald-600 to-teal-500",
+  },
+  {
+    circle: "bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-orange-500/30",
+    ring: "ring-amber-300",
+    text: "text-orange-700",
+    header: "from-amber-500 to-orange-500",
+  },
+  {
+    circle: "bg-gradient-to-br from-purple-600 to-pink-500 text-white shadow-purple-500/30",
+    ring: "ring-purple-300",
+    text: "text-purple-700",
+    header: "from-purple-600 to-pink-500",
+  },
+  {
+    circle: "bg-gradient-to-br from-rose-600 to-red-500 text-white shadow-rose-500/30",
+    ring: "ring-rose-300",
+    text: "text-rose-700",
+    header: "from-rose-600 to-red-500",
+  },
+  {
+    circle: "bg-gradient-to-br from-indigo-600 to-violet-500 text-white shadow-indigo-500/30",
+    ring: "ring-indigo-300",
+    text: "text-indigo-700",
+    header: "from-indigo-600 to-violet-500",
+  },
+];
+
 function fareBetween(a: number | null, b: number | null) {
   if (b === null || b === undefined) return null;
   return Math.max(0, b - (a ?? 0));
@@ -40,10 +79,15 @@ export function ScheduleSection({
   const [to, setTo] = useState<string>("");
   const [openTrain, setOpenTrain] = useState<string | null>(null);
 
-  const selectedTrain = useMemo(
-    () => trains.find((t) => t.id === openTrain) ?? null,
+  const selectedIndex = useMemo(
+    () => trains.findIndex((t) => t.id === openTrain),
     [trains, openTrain]
   );
+  const selectedTrain = selectedIndex >= 0 ? trains[selectedIndex] : null;
+  const selectedTheme =
+    selectedIndex >= 0
+      ? TRAIN_COLOR_THEMES[selectedIndex % TRAIN_COLOR_THEMES.length]
+      : TRAIN_COLOR_THEMES[0];
 
   const matches = useMemo<Match[]>(() => {
     if (!from || !to || from === to) return [];
@@ -143,16 +187,17 @@ export function ScheduleSection({
         ) : null}
       </div>
 
-      {/* 2. KPay စတိုင် 4-Column ရထားအကွက်များ */}
+      {/* 2. KPay စတိုင် အရောင်စုံ 4-Column ရထားအကွက်များ */}
       <div className="rounded-2xl border border-blue-100/80 bg-white/95 px-3.5 py-4 shadow-sm">
         <div className="mb-4 flex flex-col items-center">
           <h3 className="text-sm font-extrabold text-slate-800">ရထားခရီးစဉ်များ</h3>
-          <span className="mt-1 h-1 w-6 rounded-full bg-[#0d6efd]" />
+          <span className="mt-1 h-1 w-6 rounded-full bg-gradient-to-r from-blue-600 via-emerald-500 to-purple-600" />
         </div>
 
         <div className="grid grid-cols-4 gap-x-2 gap-y-4 text-center">
-          {trains.map((train) => {
+          {trains.map((train, idx) => {
             const isSelected = openTrain === train.id;
+            const theme = TRAIN_COLOR_THEMES[idx % TRAIN_COLOR_THEMES.length];
             return (
               <button
                 key={train.id}
@@ -161,22 +206,22 @@ export function ScheduleSection({
                 className="group flex flex-col items-center gap-1.5 focus:outline-none"
               >
                 <div
-                  className={`flex size-12 items-center justify-center rounded-full text-sm font-extrabold transition ${
+                  className={`flex size-12 items-center justify-center rounded-full text-sm font-extrabold shadow-md transition ${
+                    theme.circle
+                  } ${
                     isSelected
-                      ? "bg-[#0d6efd] text-white shadow-md ring-2 ring-blue-200 scale-105"
-                      : "bg-[#f0f7ff] text-[#0d6efd] group-hover:bg-[#0d6efd] group-hover:text-white group-active:scale-95"
+                      ? `ring-4 ${theme.ring} scale-110`
+                      : "group-hover:scale-105 group-active:scale-95"
                   }`}
                 >
                   {mmNum(train.number)}
                 </div>
                 <span
-                  className={`line-clamp-1 text-[11px] sm:text-xs font-bold leading-tight ${
-                    isSelected ? "text-[#0d6efd]" : "text-slate-700"
-                  }`}
+                  className={`line-clamp-1 text-[11px] sm:text-xs font-extrabold leading-tight ${theme.text}`}
                 >
                   {getShortTrainTitle(train)}
                 </span>
-                <span className="text-[10px] font-medium text-slate-400">
+                <span className="text-[10px] font-medium text-slate-500">
                   {mmTime(train.depart_time)}
                 </span>
               </button>
@@ -184,15 +229,17 @@ export function ScheduleSection({
           })}
         </div>
 
-        {/* နှိပ်ရွေးချယ်လိုက်သော ရထား၏ အချိန်ဇယား ဇယားကွက် */}
+        {/* နှိပ်ရွေးချယ်လိုက်သော ရထား၏ အချိန်ဇယား ဇယားကွက် (ရွေးထားသည့်ရထားအရောင်အတိုင်း) */}
         {selectedTrain ? (
-          <div className="mt-4 overflow-hidden rounded-xl border border-blue-200 bg-white shadow-xs">
-            <div className="flex items-center justify-between bg-gradient-to-r from-[#0052d4] to-[#0d6efd] px-3.5 py-2.5 text-white">
+          <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div
+              className={`flex items-center justify-between bg-gradient-to-r ${selectedTheme.header} px-3.5 py-2.5 text-white`}
+            >
               <div className="flex items-center gap-2 min-w-0">
                 <TrainFront className="size-4 shrink-0" />
                 <div className="min-w-0">
                   <p className="truncate text-xs sm:text-sm font-bold">{selectedTrain.name}</p>
-                  <p className="truncate text-[11px] text-blue-100">
+                  <p className="truncate text-[11px] text-white/90">
                     {selectedTrain.origin} → {selectedTrain.destination} · ထွက်ခွာ{" "}
                     {mmTime(selectedTrain.depart_time)}
                   </p>
@@ -210,7 +257,7 @@ export function ScheduleSection({
 
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#f0f7ff] text-[11px] font-bold text-[#0b3c78]">
+                <thead className="bg-slate-100 text-[11px] font-bold text-slate-700">
                   <tr>
                     <th className="px-3 py-2">ဘူတာ</th>
                     <th className="px-2 py-2">ဆိုက်</th>
@@ -242,7 +289,7 @@ export function ScheduleSection({
                       </td>
                       {stop.stops ? (
                         <>
-                          <td className="px-2 py-2 whitespace-nowrap text-[#0d6efd]">
+                          <td className="px-2 py-2 whitespace-nowrap text-blue-600">
                             {mmTime(stop.arrive_time)}
                           </td>
                           <td className="px-2 py-2 whitespace-nowrap text-slate-700">
