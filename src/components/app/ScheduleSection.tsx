@@ -1,6 +1,5 @@
-import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { ArrowRight, ChevronRight, Compass, Search, Train as TrainIcon, X } from "lucide-react";
+import { ArrowRight, Search, TrainFront, X } from "lucide-react";
 import type { Station, TrainWithStops } from "@/lib/data";
 import { mmMoney, mmNum, mmTime } from "@/lib/mm";
 import { Button } from "@/components/ui/button";
@@ -23,6 +22,13 @@ function fareBetween(a: number | null, b: number | null) {
   return Math.max(0, b - (a ?? 0));
 }
 
+function getShortTrainTitle(train: TrainWithStops): string {
+  const num = mmNum(train.number);
+  if (train.name.includes("အဆန်")) return `${num} အဆန်`;
+  if (train.name.includes("အစုန်")) return `${num} အစုန်`;
+  return `အမှတ် ${num}`;
+}
+
 export function ScheduleSection({
   trains,
   stations,
@@ -33,6 +39,11 @@ export function ScheduleSection({
   const [from, setFrom] = useState<string>("");
   const [to, setTo] = useState<string>("");
   const [openTrain, setOpenTrain] = useState<string | null>(null);
+
+  const selectedTrain = useMemo(
+    () => trains.find((t) => t.id === openTrain) ?? null,
+    [trains, openTrain]
+  );
 
   const matches = useMemo<Match[]>(() => {
     if (!from || !to || from === to) return [];
@@ -46,14 +57,15 @@ export function ScheduleSection({
   }, [from, to, trains]);
 
   return (
-    <div className="space-y-5">
-      <div className="rounded-2xl border border-border bg-card p-4 shadow-card">
-        <div className="mb-3 flex items-center gap-2 text-sm font-bold text-primary">
-          <Search className="size-4" /> ခရီးစဉ် ရှာဖွေရန်
+    <div className="space-y-4">
+      {/* 1. ခရီးစဉ် ရှာဖွေရန် Card */}
+      <div className="rounded-2xl border border-blue-100/80 bg-white/95 p-4 shadow-sm">
+        <div className="mb-3 flex items-center gap-2 text-sm font-bold text-[#0b3c78]">
+          <Search className="size-4 text-[#0d6efd]" /> ခရီးစဉ် ရှာဖွေရန်
         </div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto_1fr]">
           <Select value={from} onValueChange={setFrom}>
-            <SelectTrigger className="w-full">
+            <SelectTrigger className="w-full rounded-xl bg-slate-50/80">
               <SelectValue placeholder="ထွက်ခွာဘူတာ" />
             </SelectTrigger>
             <SelectContent>
@@ -68,7 +80,7 @@ export function ScheduleSection({
             <ArrowRight className="size-4" />
           </div>
           <Select value={to} onValueChange={setTo}>
-            <SelectTrigger className="w-full">
+            <SelectTrigger className="w-full rounded-xl bg-slate-50/80">
               <SelectValue placeholder="ဆိုက်ရောက်ဘူတာ" />
             </SelectTrigger>
             <SelectContent>
@@ -84,31 +96,31 @@ export function ScheduleSection({
         {from && to ? (
           <div className="mt-3 space-y-2">
             {matches.length === 0 ? (
-              <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">
+              <p className="rounded-xl bg-slate-100 p-3 text-xs text-slate-600">
                 ဤဘူတာနှစ်ခုကြား တိုက်ရိုက်ခရီးစဉ် မတွေ့ပါ။
               </p>
             ) : (
               matches.map(({ train, from: f, to: t }) => (
                 <div
                   key={train.id}
-                  className="rounded-xl border border-leaf/40 bg-leaf-soft/60 p-3 text-sm"
+                  className="rounded-xl border border-blue-200 bg-[#f0f7ff] p-3 text-sm"
                 >
-                  <div className="font-bold text-secondary-foreground">{train.name}</div>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <div className="font-bold text-[#0b3c78]">{train.name}</div>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                     <span>
                       {f.station_name} <b>{mmTime(f.depart_time ?? f.arrive_time)}</b>
                     </span>
-                    <ArrowRight className="size-3.5 text-muted-foreground" />
+                    <ArrowRight className="size-3.5 text-slate-400" />
                     <span>
                       {t.station_name} <b>{mmTime(t.arrive_time ?? t.depart_time)}</b>
                     </span>
                   </div>
-                  <div className="mt-1 flex flex-wrap gap-2">
-                    <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-semibold text-primary">
+                  <div className="mt-1.5 flex flex-wrap gap-2">
+                    <span className="rounded-full bg-[#0d6efd]/15 px-2.5 py-0.5 text-xs font-semibold text-[#0d6efd]">
                       ရိုးရိုး {mmMoney(fareBetween(f.fare_ordinary, t.fare_ordinary))}
                     </span>
                     {train.has_upper_class && t.fare_upper !== null ? (
-                      <span className="rounded-full bg-sun/30 px-2 py-0.5 text-xs font-semibold text-sun-foreground">
+                      <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
                         အထက်တန်း {mmMoney(fareBetween(f.fare_upper, t.fare_upper))}
                       </span>
                     ) : null}
@@ -119,127 +131,149 @@ export function ScheduleSection({
             <Button
               variant="ghost"
               size="sm"
+              className="h-7 text-xs"
               onClick={() => {
                 setFrom("");
                 setTo("");
               }}
             >
-              <X className="size-4" /> ရှင်းလင်းရန်
+              <X className="mr-1 size-3.5" /> ရှင်းလင်းရန်
             </Button>
           </div>
         ) : null}
       </div>
 
-      {/* လမ်းညွှန် & ကြော်ငြာ */}
-      <Link
-        to="/travel"
-        className="flex items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 p-3.5 text-white shadow-card transition active:scale-[0.98] hover:opacity-95"
-      >
-        <div className="flex items-center gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/20">
-            <Compass className="size-5 shrink-0" />
-          </div>
-          <div className="space-y-0.5">
-            <p className="text-sm font-extrabold leading-snug">
-              လမ်းညွှန် & ကြော်ငြာ
-            </p>
-            <p className="text-[11px] font-medium text-white/90">
-              ခရီးသွားလမ်းညွှန်နှင့် လုပ်ငန်းကြော်ငြာများ
-            </p>
-          </div>
+      {/* 2. KPay စတိုင် 4-Column ရထားအကွက်များ */}
+      <div className="rounded-2xl border border-blue-100/80 bg-white/95 px-3.5 py-4 shadow-sm">
+        <div className="mb-4 flex flex-col items-center">
+          <h3 className="text-sm font-extrabold text-slate-800">ရထားခရီးစဉ်များ</h3>
+          <span className="mt-1 h-1 w-6 rounded-full bg-[#0d6efd]" />
         </div>
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/20">
-          <ChevronRight className="size-4" />
+
+        <div className="grid grid-cols-4 gap-x-2 gap-y-4 text-center">
+          {trains.map((train) => {
+            const isSelected = openTrain === train.id;
+            return (
+              <button
+                key={train.id}
+                type="button"
+                onClick={() => setOpenTrain(isSelected ? null : train.id)}
+                className="group flex flex-col items-center gap-1.5 focus:outline-none"
+              >
+                <div
+                  className={`flex size-12 items-center justify-center rounded-full text-sm font-extrabold transition ${
+                    isSelected
+                      ? "bg-[#0d6efd] text-white shadow-md ring-2 ring-blue-200 scale-105"
+                      : "bg-[#f0f7ff] text-[#0d6efd] group-hover:bg-[#0d6efd] group-hover:text-white group-active:scale-95"
+                  }`}
+                >
+                  {mmNum(train.number)}
+                </div>
+                <span
+                  className={`line-clamp-1 text-[11px] sm:text-xs font-bold leading-tight ${
+                    isSelected ? "text-[#0d6efd]" : "text-slate-700"
+                  }`}
+                >
+                  {getShortTrainTitle(train)}
+                </span>
+                <span className="text-[10px] font-medium text-slate-400">
+                  {mmTime(train.depart_time)}
+                </span>
+              </button>
+            );
+          })}
         </div>
-      </Link>
 
-      {trains.map((train) => {
-        const open = openTrain === train.id;
-        return (
-          <div key={train.id} className="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
-            <button
-              type="button"
-              onClick={() => setOpenTrain(open ? null : train.id)}
-              className="surface-header flex w-full items-center gap-3 px-4 py-3 text-left"
-            >
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-card/85 text-base font-bold text-primary">
-                {mmNum(train.number)}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-bold text-primary-foreground">
-                  {train.name}
-                </span>
-                <span className="block truncate text-xs text-primary-foreground/85">
-                  {train.origin} → {train.destination} · ထွက်ခွာ {mmTime(train.depart_time)}
-                </span>
-              </span>
-              <TrainIcon className="size-5 shrink-0 text-primary-foreground" />
-            </button>
-
-            {open ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-sky-soft text-[11px] uppercase text-primary">
-                    <tr>
-                      <th className="px-3 py-2">ဘူတာ</th>
-                      <th className="px-2 py-2">ဆိုက်</th>
-                      <th className="px-2 py-2">ထွက်</th>
-                      <th className="px-2 py-2">ရိုးရိုး</th>
-                      {train.has_upper_class ? <th className="px-2 py-2">အထက်</th> : null}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {train.stops.map((stop, i) => (
-                      <tr
-                        key={stop.id}
-                        className={
-                          !stop.stops
-                            ? "bg-muted/70 text-muted-foreground"
-                            : i % 2 === 0
-                              ? "bg-card"
-                              : "bg-leaf-soft/40"
-                        }
-                      >
-                        <td className="px-3 py-2 font-semibold">
-                          <span className="mr-1 text-muted-foreground">{mmNum(i + 1)}။</span>
-                          {stop.station_name}
-                          {stop.note ? (
-                            <span className="block text-[10px] font-normal text-muted-foreground">
-                              {stop.note}
-                            </span>
-                          ) : null}
-                        </td>
-                        {stop.stops ? (
-                          <>
-                            <td className="px-2 py-2 whitespace-nowrap text-primary">
-                              {mmTime(stop.arrive_time)}
-                            </td>
-                            <td className="px-2 py-2 whitespace-nowrap text-secondary-foreground">
-                              {mmTime(stop.depart_time)}
-                            </td>
-                            <td className="px-2 py-2 whitespace-nowrap font-semibold">
-                              {stop.fare_ordinary === null ? "—" : mmNum(stop.fare_ordinary.toLocaleString("en-US"))}
-                            </td>
-                            {train.has_upper_class ? (
-                              <td className="px-2 py-2 whitespace-nowrap font-semibold text-sun-foreground">
-                                {stop.fare_upper === null ? "—" : mmNum(stop.fare_upper.toLocaleString("en-US"))}
-                              </td>
-                            ) : null}
-                          </>
-                        ) : (
-                          <td className="px-2 py-2" colSpan={train.has_upper_class ? 4 : 3}>
-                            ရထား မရပ်ပါ
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+        {/* နှိပ်ရွေးချယ်လိုက်သော ရထား၏ အချိန်ဇယား ဇယားကွက် */}
+        {selectedTrain ? (
+          <div className="mt-4 overflow-hidden rounded-xl border border-blue-200 bg-white shadow-xs">
+            <div className="flex items-center justify-between bg-gradient-to-r from-[#0052d4] to-[#0d6efd] px-3.5 py-2.5 text-white">
+              <div className="flex items-center gap-2 min-w-0">
+                <TrainFront className="size-4 shrink-0" />
+                <div className="min-w-0">
+                  <p className="truncate text-xs sm:text-sm font-bold">{selectedTrain.name}</p>
+                  <p className="truncate text-[11px] text-blue-100">
+                    {selectedTrain.origin} → {selectedTrain.destination} · ထွက်ခွာ{" "}
+                    {mmTime(selectedTrain.depart_time)}
+                  </p>
+                </div>
               </div>
-            ) : null}
+              <button
+                type="button"
+                onClick={() => setOpenTrain(null)}
+                aria-label="ပိတ်ရန်"
+                className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white/20 hover:bg-white/30 transition"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-[#f0f7ff] text-[11px] font-bold text-[#0b3c78]">
+                  <tr>
+                    <th className="px-3 py-2">ဘူတာ</th>
+                    <th className="px-2 py-2">ဆိုက်</th>
+                    <th className="px-2 py-2">ထွက်</th>
+                    <th className="px-2 py-2">ရိုးရိုး</th>
+                    {selectedTrain.has_upper_class ? <th className="px-2 py-2">အထက်</th> : null}
+                  </tr>
+                </thead>
+                <tbody>
+                  {selectedTrain.stops.map((stop, i) => (
+                    <tr
+                      key={stop.id}
+                      className={
+                        !stop.stops
+                          ? "bg-slate-100/80 text-slate-400"
+                          : i % 2 === 0
+                            ? "bg-white"
+                            : "bg-slate-50/70"
+                      }
+                    >
+                      <td className="px-3 py-2 font-semibold">
+                        <span className="mr-1 text-slate-400">{mmNum(i + 1)}။</span>
+                        {stop.station_name}
+                        {stop.note ? (
+                          <span className="block text-[10px] font-normal text-slate-400">
+                            {stop.note}
+                          </span>
+                        ) : null}
+                      </td>
+                      {stop.stops ? (
+                        <>
+                          <td className="px-2 py-2 whitespace-nowrap text-[#0d6efd]">
+                            {mmTime(stop.arrive_time)}
+                          </td>
+                          <td className="px-2 py-2 whitespace-nowrap text-slate-700">
+                            {mmTime(stop.depart_time)}
+                          </td>
+                          <td className="px-2 py-2 whitespace-nowrap font-semibold">
+                            {stop.fare_ordinary === null
+                              ? "—"
+                              : mmNum(stop.fare_ordinary.toLocaleString("en-US"))}
+                          </td>
+                          {selectedTrain.has_upper_class ? (
+                            <td className="px-2 py-2 whitespace-nowrap font-semibold text-amber-700">
+                              {stop.fare_upper === null
+                                ? "—"
+                                : mmNum(stop.fare_upper.toLocaleString("en-US"))}
+                            </td>
+                          ) : null}
+                        </>
+                      ) : (
+                        <td className="px-2 py-2" colSpan={selectedTrain.has_upper_class ? 4 : 3}>
+                          ရထား မရပ်ပါ
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
-        );
-      })}
+        ) : null}
+      </div>
     </div>
   );
 }
