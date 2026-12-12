@@ -23,6 +23,7 @@ import {
   Flame,
   Calculator,
   ChevronRight,
+  Download,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -381,6 +382,31 @@ function Home() {
             <RouteNewsSection rows={bundle.routeNews} />
           </section>
         ) : null}
+
+        {/* 6. Bottom Full-Width Button: Mobile 📱 APPရယူပါ */}
+        <div className="pt-2">
+          <Link
+            to="/app-update"
+            className="flex w-full items-center justify-between rounded-2xl bg-gradient-to-r from-[#0052d4] via-[#0d6efd] to-[#0077ff] px-5 py-4 text-white shadow-lg shadow-blue-900/15 transition active:scale-[0.98] hover:opacity-95"
+          >
+            <div className="flex items-center gap-3">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/20">
+                <Download className="size-5 shrink-0" />
+              </div>
+              <div className="text-left">
+                <p className="text-base font-extrabold tracking-wide drop-shadow-xs">
+                  Mobile 📱 APPရယူပါ
+                </p>
+                <p className="text-xs text-blue-100">
+                  အင်တာနက်မလိုဘဲ အော့ဖ်လိုင်း (Offline) အသုံးပြုနိုင်ရန် ဒေါင်းလုဒ်ရယူပါ
+                </p>
+              </div>
+            </div>
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/20">
+              <ChevronRight className="size-4" />
+            </div>
+          </Link>
+        </div>
       </main>
 
       <MarqueeBar items={bundle.marquees} position="bottom" />
