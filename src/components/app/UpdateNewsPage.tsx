@@ -8,6 +8,7 @@ import {
   Flame,
   RefreshCw,
   Share2,
+  Star,
   Volume2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -29,7 +30,7 @@ export type UpdateNewsItem = {
   created_at?: string;
 };
 
-const UPDATE_NEWS_CACHE_KEY = "update-news-items-v1";
+const UPDATE_NEWS_CACHE_KEY = "update-news-items-v2";
 
 const TITLE_COLOR_STYLES: Record<string, { textClass: string; badgeClass: string; borderClass: string }> = {
   fuchsia: {
@@ -59,6 +60,17 @@ const TITLE_COLOR_STYLES: Record<string, { textClass: string; badgeClass: string
   },
 };
 
+function sortNewsItems(list: UpdateNewsItem[]): UpdateNewsItem[] {
+  return [...list].sort((a, b) => {
+    const aStar = (a.sort_order ?? 0) > 0 ? 1 : 0;
+    const bStar = (b.sort_order ?? 0) > 0 ? 1 : 0;
+    if (aStar !== bStar) return bStar - aStar; // 🌟 ပြထားတာ အပေါ်ဆုံး
+    const aTime = a.created_at ? new Date(a.created_at).getTime() : 0;
+    const bTime = b.created_at ? new Date(b.created_at).getTime() : 0;
+    return bTime - aTime; // နောက်ဆုံးတင်တာ အပေါ်ဆုံး
+  });
+}
+
 function normalizeExternalUrl(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return "";
@@ -68,8 +80,8 @@ function normalizeExternalUrl(raw: string): string {
 
 export function UpdateNewsPage() {
   const goHome = useGoHome();
-  const [items, setItems] = useState<UpdateNewsItem[]>(
-    () => readCache<UpdateNewsItem[]>(UPDATE_NEWS_CACHE_KEY) ?? []
+  const [items, setItems] = useState<UpdateNewsItem[]>(() =>
+    sortNewsItems(readCache<UpdateNewsItem[]>(UPDATE_NEWS_CACHE_KEY) ?? [])
   );
   const [loading, setLoading] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -77,23 +89,20 @@ export function UpdateNewsPage() {
   const loadNews = useCallback(async () => {
     setLoading(true);
     try {
-      const { data, error } = await (supabase.from("update_news" as never) as unknown as {
-        select: (cols: string) => {
-          eq: (col: string, val: boolean) => {
-            order: (col: string, opts: { ascending: boolean }) => Promise<{
-              data: UpdateNewsItem[] | null;
-              error: unknown;
-            }>;
-          };
-        };
-      })
+      const { data, error } = await (supabase
+        .from("update_news" as never)
         .select("id, title, title_color, content, website_url, audio_url, sort_order, is_visible, created_at")
         .eq("is_visible", true)
-        .order("sort_order", { ascending: true });
+        .order("sort_order", { ascending: false })
+        .order("created_at", { ascending: false }) as unknown as Promise<{
+        data: UpdateNewsItem[] | null;
+        error: unknown;
+      }>);
 
       if (!error && Array.isArray(data)) {
-        setItems(data);
-        writeCache(UPDATE_NEWS_CACHE_KEY, data);
+        const sorted = sortNewsItems(data);
+        setItems(sorted);
+        writeCache(UPDATE_NEWS_CACHE_KEY, sorted);
       }
     } catch {
       // Keep offline cache
@@ -106,7 +115,10 @@ export function UpdateNewsPage() {
     void loadNews();
   }, [loadNews]);
 
-  const visibleItems = useMemo(() => items.filter((i) => i.is_visible), [items]);
+  const visibleItems = useMemo(
+    () => sortNewsItems(items.filter((i) => i.is_visible)),
+    [items]
+  );
 
   function openWebsite(url: string) {
     const target = normalizeExternalUrl(url);
@@ -206,11 +218,14 @@ export function UpdateNewsPage() {
               const hasUrl = Boolean(item.website_url?.trim());
               const isLinkOnly = hasUrl && !hasContent && !hasAudio;
               const isExpanded = expandedId === item.id;
+              const isStarred = (item.sort_order ?? 0) > 0;
 
               return (
                 <div
                   key={item.id}
-                  className={`overflow-hidden rounded-2xl border-2 bg-card shadow-card transition ${colorStyle.borderClass}`}
+                  className={`overflow-hidden rounded-2xl border-2 bg-card shadow-card transition ${
+                    isStarred ? "ring-2 ring-amber-400/70" : ""
+                  } ${colorStyle.borderClass}`}
                 >
                   <button
                     type="button"
@@ -219,9 +234,15 @@ export function UpdateNewsPage() {
                   >
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${colorStyle.badgeClass}`}>
-                          #{mmNum(String(idx + 1))}
-                        </span>
+                        {isStarred ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-800 dark:text-amber-300">
+                            <Star className="size-3 fill-amber-400 text-amber-400" /> အထူးသတင်း
+                          </span>
+                        ) : (
+                          <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${colorStyle.badgeClass}`}>
+                            #{mmNum(String(idx + 1))}
+                          </span>
+                        )}
                         {hasAudio ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-700 dark:text-sky-300">
                             <Volume2 className="size-3" /> အသံဖိုင်ပါသည်
