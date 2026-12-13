@@ -68,6 +68,12 @@ function getShortTrainTitle(train: TrainWithStops): string {
   return `အမှတ် ${num}`;
 }
 
+function getActualDepartTime(train: TrainWithStops): string {
+  const firstStop = [...train.stops].sort((a, b) => a.stop_order - b.stop_order)[0];
+  const rawTime = firstStop?.depart_time || firstStop?.arrive_time || train.depart_time;
+  return mmTime(rawTime);
+}
+
 export function ScheduleSection({
   trains,
   stations,
@@ -222,14 +228,14 @@ export function ScheduleSection({
                   {getShortTrainTitle(train)}
                 </span>
                 <span className="text-[10px] font-medium text-slate-500">
-                  {mmTime(train.depart_time)}
+                  {getActualDepartTime(train)}
                 </span>
               </button>
             );
           })}
         </div>
 
-        {/* နှိပ်ရွေးချယ်လိုက်သော ရထား၏ အချိန်ဇယား ဇယားကွက် (ရွေးထားသည့်ရထားအရောင်အတိုင်း) */}
+        {/* နှိပ်ရွေးချယ်လိုက်သော ရထား၏ အချိန်ဇယား ဇယားကွက် */}
         {selectedTrain ? (
           <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
             <div
@@ -241,7 +247,7 @@ export function ScheduleSection({
                   <p className="truncate text-xs sm:text-sm font-bold">{selectedTrain.name}</p>
                   <p className="truncate text-[11px] text-white/90">
                     {selectedTrain.origin} → {selectedTrain.destination} · ထွက်ခွာ{" "}
-                    {mmTime(selectedTrain.depart_time)}
+                    {getActualDepartTime(selectedTrain)}
                   </p>
                 </div>
               </div>
