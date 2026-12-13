@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import {
   Eye,
   RefreshCw,
@@ -356,13 +356,7 @@ function Home() {
     document.getElementById("schedule-section")?.scrollIntoView({ behavior: "smooth" });
   };
 
-  const selectedNewsIndex = breakingNews.findIndex((n) => n.id === openNewsId);
-  const selectedNews = selectedNewsIndex >= 0 ? breakingNews[selectedNewsIndex] : null;
   const fallbackKeys = Object.keys(HEADLINE_CARD_STYLES);
-  const selectedNewsStyle = selectedNews
-    ? HEADLINE_CARD_STYLES[selectedNews.title_color] ??
-      HEADLINE_CARD_STYLES[fallbackKeys[selectedNewsIndex % fallbackKeys.length]]
-    : HEADLINE_CARD_STYLES.fuchsia;
 
   function handleBreakingCardClick(item: BreakingNewsItem) {
     const hasContent = Boolean(item.content?.trim());
@@ -639,7 +633,7 @@ function Home() {
           </Link>
         </div>
 
-        {/* 7. မိုးညှင်းခရိုင်လမ်းညွှန် Guide App Facebook Page (BREAKING NEWS အပေါ်တွင်) */}
+        {/* 7. မိုးညှင်းခရိုင်လမ်းညွှန် Guide App Facebook Page */}
         <div className="pt-1">
           <a
             href={FB_PAGE_URL}
@@ -667,7 +661,7 @@ function Home() {
           </a>
         </div>
 
-        {/* 8. BREAKING NEWS ခေါင်းစဉ်များ (တစ်ခါတည်း ထောက်ဖတ်နိုင်ရန်) */}
+        {/* 8. BREAKING NEWS ခေါင်းစဉ်များ (ထိလိုက်သည့် ကတ်၏ အောက်တည့်တည့်တွင် ဖွင့်ပြရန်) */}
         {breakingNews.length > 0 ? (
           <section className="space-y-3 pt-2">
             <div className="flex items-center justify-between px-1">
@@ -688,85 +682,6 @@ function Home() {
               </Link>
             </div>
 
-            {selectedNews ? (
-              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-md">
-                <div
-                  className={`flex items-center justify-between gap-2 bg-gradient-to-r ${selectedNewsStyle.header} px-4 py-3 text-white`}
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <Flame className="size-4 shrink-0" />
-                    <h3 className="text-xs sm:text-sm font-extrabold leading-snug">
-                      {selectedNews.title}
-                    </h3>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setOpenNewsId(null)}
-                    aria-label="ပိတ်ရန်"
-                    className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white/20 hover:bg-white/30 transition"
-                  >
-                    <X className="size-4" />
-                  </button>
-                </div>
-
-                <div className="space-y-3 p-4">
-                  {selectedNews.audio_url?.trim() ? (
-                    <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                      <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#0b3c78]">
-                        <Volume2 className="size-4" /> အသံဖိုင် နားဆင်ရန်
-                      </p>
-                      <audio
-                        controls
-                        preload="none"
-                        src={selectedNews.audio_url}
-                        className="w-full"
-                      />
-                    </div>
-                  ) : null}
-
-                  {selectedNews.content?.trim() ? (
-                    <div className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800">
-                      {selectedNews.content}
-                    </div>
-                  ) : null}
-
-                  {selectedNews.website_url?.trim() ? (
-                    <Button
-                      type="button"
-                      onClick={() => {
-                        const target = normalizeExternalUrl(selectedNews.website_url);
-                        if (target) window.open(target, "_blank", "noopener,noreferrer");
-                      }}
-                      className="h-10 w-full gap-2 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 text-xs sm:text-sm font-extrabold text-white"
-                    >
-                      <ExternalLink className="size-4" /> Website / လင့်ခ်သို့ ဝင်ရောက်ကြည့်ရှုရန်
-                    </Button>
-                  ) : null}
-
-                  <div className="grid grid-cols-2 gap-2 pt-1">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="text-xs font-bold"
-                      onClick={() => void handleCopyNews(selectedNews)}
-                    >
-                      <Copy className="mr-1.5 size-3.5" /> Copy ကူးမည်
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="text-xs font-bold"
-                      onClick={() => void handleShareNews(selectedNews)}
-                    >
-                      <Share2 className="mr-1.5 size-3.5" /> မျှဝေမည်
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            ) : null}
-
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               {breakingNews.map((news, idx) => {
                 const isSelected = openNewsId === news.id;
@@ -774,24 +689,104 @@ function Home() {
                   HEADLINE_CARD_STYLES[news.title_color] ??
                   HEADLINE_CARD_STYLES[fallbackKeys[idx % fallbackKeys.length]];
                 return (
-                  <button
-                    key={news.id}
-                    type="button"
-                    onClick={() => handleBreakingCardClick(news)}
-                    className={`group flex flex-col justify-between rounded-2xl border p-3.5 text-left shadow-sm transition active:scale-[0.98] hover:shadow-md ${
-                      styleObj.card
-                    } ${isSelected ? styleObj.ring : ""}`}
-                  >
-                    <p className="line-clamp-3 text-xs sm:text-sm font-extrabold leading-snug">
-                      {news.title}
-                    </p>
-                    <div className="mt-2.5 flex items-center justify-between text-[10px] font-bold opacity-75">
-                      <span>#{mmNum(String(idx + 1))}</span>
-                      <span className="flex items-center gap-0.5">
-                        {isSelected ? "ပိတ်ရန်" : "ဖတ်ရန်"} <ChevronRight className="size-3" />
-                      </span>
-                    </div>
-                  </button>
+                  <Fragment key={news.id}>
+                    <button
+                      type="button"
+                      onClick={() => handleBreakingCardClick(news)}
+                      className={`group flex flex-col justify-between rounded-2xl border p-3.5 text-left shadow-sm transition active:scale-[0.98] hover:shadow-md ${
+                        styleObj.card
+                      } ${isSelected ? styleObj.ring : ""}`}
+                    >
+                      <p className="line-clamp-3 text-xs sm:text-sm font-extrabold leading-snug">
+                        {news.title}
+                      </p>
+                      <div className="mt-2.5 flex items-center justify-between text-[10px] font-bold opacity-75">
+                        <span>#{mmNum(String(idx + 1))}</span>
+                        <span className="flex items-center gap-0.5">
+                          {isSelected ? "ပိတ်ရန်" : "ဖတ်ရန်"} <ChevronRight className="size-3" />
+                        </span>
+                      </div>
+                    </button>
+
+                    {isSelected ? (
+                      <div className="col-span-2 sm:col-span-3 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-md">
+                        <div
+                          className={`flex items-center justify-between gap-2 bg-gradient-to-r ${styleObj.header} px-4 py-3 text-white`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <Flame className="size-4 shrink-0" />
+                            <h3 className="text-xs sm:text-sm font-extrabold leading-snug">
+                              {news.title}
+                            </h3>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setOpenNewsId(null)}
+                            aria-label="ပိတ်ရန်"
+                            className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white/20 hover:bg-white/30 transition"
+                          >
+                            <X className="size-4" />
+                          </button>
+                        </div>
+
+                        <div className="space-y-3 p-4">
+                          {news.audio_url?.trim() ? (
+                            <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                              <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#0b3c78]">
+                                <Volume2 className="size-4" /> အသံဖိုင် နားဆင်ရန်
+                              </p>
+                              <audio
+                                controls
+                                preload="none"
+                                src={news.audio_url}
+                                className="w-full"
+                              />
+                            </div>
+                          ) : null}
+
+                          {news.content?.trim() ? (
+                            <div className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800">
+                              {news.content}
+                            </div>
+                          ) : null}
+
+                          {news.website_url?.trim() ? (
+                            <Button
+                              type="button"
+                              onClick={() => {
+                                const target = normalizeExternalUrl(news.website_url);
+                                if (target) window.open(target, "_blank", "noopener,noreferrer");
+                              }}
+                              className="h-10 w-full gap-2 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 text-xs sm:text-sm font-extrabold text-white"
+                            >
+                              <ExternalLink className="size-4" /> Website / လင့်ခ်သို့ ဝင်ရောက်ကြည့်ရှုရန်
+                            </Button>
+                          ) : null}
+
+                          <div className="grid grid-cols-2 gap-2 pt-1">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="text-xs font-bold"
+                              onClick={() => void handleCopyNews(news)}
+                            >
+                              <Copy className="mr-1.5 size-3.5" /> Copy ကူးမည်
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="text-xs font-bold"
+                              onClick={() => void handleShareNews(news)}
+                            >
+                              <Share2 className="mr-1.5 size-3.5" /> မျှဝေမည်
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    ) : null}
+                  </Fragment>
                 );
               })}
             </div>
