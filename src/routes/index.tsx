@@ -87,9 +87,10 @@ type BreakingNewsItem = {
   audio_url: string;
   sort_order: number;
   is_visible: boolean;
+  created_at?: string;
 };
 
-const BREAKING_CACHE_KEY = "update-news-items-v1";
+const BREAKING_CACHE_KEY = "update-news-items-v2";
 
 const HEADLINE_CARD_STYLES: Record<
   string,
@@ -258,16 +259,19 @@ function Home() {
       const { data: rows, error } = await (supabase.from("update_news" as never) as unknown as {
         select: (cols: string) => {
           eq: (col: string, val: boolean) => {
-            order: (col: string, opts: { ascending: boolean }) => Promise<{
+            order: (
+              col: string,
+              opts: { ascending: boolean }
+            ) => Promise<{
               data: BreakingNewsItem[] | null;
               error: unknown;
             }>;
           };
         };
       })
-        .select("id, title, title_color, content, website_url, audio_url, sort_order, is_visible")
+        .select("id, title, title_color, content, website_url, audio_url, sort_order, is_visible, created_at")
         .eq("is_visible", true)
-        .order("sort_order", { ascending: true });
+        .order("created_at", { ascending: false });
 
       if (!error && Array.isArray(rows)) {
         setBreakingNews(rows);
@@ -661,7 +665,7 @@ function Home() {
           </a>
         </div>
 
-        {/* 8. BREAKING NEWS ခေါင်းစဉ်များ (ထိလိုက်သည့် ကတ်၏ အောက်တည့်တည့်တွင် ဖွင့်ပြရန်) */}
+        {/* 8. BREAKING NEWS ခေါင်းစဉ်များ (နောက်ဆုံးဝင်သည့် သတင်း အပေါ်ဆုံးတွင် ပေါ်စေရန်) */}
         {breakingNews.length > 0 ? (
           <section className="space-y-3 pt-2">
             <div className="flex items-center justify-between px-1">
