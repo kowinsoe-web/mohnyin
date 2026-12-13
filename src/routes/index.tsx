@@ -26,8 +26,14 @@ import {
   Download,
   Clock,
   CalendarDays,
+  Volume2,
+  ExternalLink,
+  Copy,
+  Share2,
+  X,
   type LucideIcon,
 } from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
   fetchAppBundle,
@@ -39,6 +45,7 @@ import {
 import { useCached, useOnline, useHydrated, readCache, writeCache } from "@/lib/offline";
 import { useVersionCheck } from "@/lib/version";
 import { mmNum } from "@/lib/mm";
+import { Button } from "@/components/ui/button";
 import { MarqueeBar } from "@/components/app/MarqueeBar";
 import { ScheduleSection } from "@/components/app/ScheduleSection";
 import { LiveBoard } from "@/components/app/LiveBoard";
@@ -68,23 +75,56 @@ export const Route = createFileRoute("/")({
   component: Home,
 });
 
-type BreakingHeadlineItem = {
+type BreakingNewsItem = {
   id: string;
   title: string;
   title_color: string;
+  content: string;
+  website_url: string;
+  audio_url: string;
   sort_order: number;
   is_visible: boolean;
 };
 
-const BREAKING_CACHE_KEY = "home-breaking-headlines-v1";
+const BREAKING_CACHE_KEY = "update-news-items-v1";
 
-const HEADLINE_CARD_STYLES: Record<string, string> = {
-  fuchsia: "border-rose-200 bg-gradient-to-br from-rose-50 to-red-50/70 text-rose-800",
-  emerald: "border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50/70 text-emerald-800",
-  amber: "border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50/70 text-amber-900",
-  blue: "border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50/70 text-blue-900",
-  rainbow: "border-purple-200 bg-gradient-to-br from-purple-50 to-pink-50/70 text-purple-900",
+const HEADLINE_CARD_STYLES: Record<
+  string,
+  { card: string; ring: string; header: string }
+> = {
+  fuchsia: {
+    card: "border-rose-200 bg-gradient-to-br from-rose-50 to-red-50/70 text-rose-800",
+    ring: "ring-2 ring-rose-500",
+    header: "from-red-600 to-rose-600",
+  },
+  emerald: {
+    card: "border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50/70 text-emerald-800",
+    ring: "ring-2 ring-emerald-500",
+    header: "from-emerald-600 to-teal-600",
+  },
+  amber: {
+    card: "border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50/70 text-amber-900",
+    ring: "ring-2 ring-amber-500",
+    header: "from-amber-600 to-orange-600",
+  },
+  blue: {
+    card: "border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50/70 text-blue-900",
+    ring: "ring-2 ring-blue-500",
+    header: "from-blue-600 to-indigo-600",
+  },
+  rainbow: {
+    card: "border-purple-200 bg-gradient-to-br from-purple-50 to-pink-50/70 text-purple-900",
+    ring: "ring-2 ring-purple-500",
+    header: "from-purple-600 to-pink-600",
+  },
 };
+
+function normalizeExternalUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
 
 type GridMenuItem = {
   key: string;
@@ -205,28 +245,29 @@ function Home() {
   const [viewers, setViewers] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [now, setNow] = useState<Date>(() => new Date());
-  const [breakingHeadlines, setBreakingHeadlines] = useState<BreakingHeadlineItem[]>(
-    () => readCache<BreakingHeadlineItem[]>(BREAKING_CACHE_KEY) ?? []
+  const [breakingNews, setBreakingNews] = useState<BreakingNewsItem[]>(
+    () => readCache<BreakingNewsItem[]>(BREAKING_CACHE_KEY) ?? []
   );
+  const [openNewsId, setOpenNewsId] = useState<string | null>(null);
 
-  const loadBreakingHeadlines = useCallback(async () => {
+  const loadBreakingNews = useCallback(async () => {
     try {
       const { data: rows, error } = await (supabase.from("update_news" as never) as unknown as {
         select: (cols: string) => {
           eq: (col: string, val: boolean) => {
             order: (col: string, opts: { ascending: boolean }) => Promise<{
-              data: BreakingHeadlineItem[] | null;
+              data: BreakingNewsItem[] | null;
               error: unknown;
             }>;
           };
         };
       })
-        .select("id, title, title_color, sort_order, is_visible")
+        .select("id, title, title_color, content, website_url, audio_url, sort_order, is_visible")
         .eq("is_visible", true)
         .order("sort_order", { ascending: true });
 
       if (!error && Array.isArray(rows)) {
-        setBreakingHeadlines(rows);
+        setBreakingNews(rows);
         writeCache(BREAKING_CACHE_KEY, rows);
       }
     } catch {
@@ -235,8 +276,8 @@ function Home() {
   }, []);
 
   useEffect(() => {
-    void loadBreakingHeadlines();
-  }, [loadBreakingHeadlines]);
+    void loadBreakingNews();
+  }, [loadBreakingNews]);
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000);
@@ -268,7 +309,7 @@ function Home() {
     const tick = () => {
       if (typeof window !== "undefined" && window.navigator.onLine) {
         void refresh();
-        void loadBreakingHeadlines();
+        void loadBreakingNews();
       }
     };
     const timer = setInterval(tick, 45_000);
@@ -285,7 +326,7 @@ function Home() {
       window.removeEventListener("online", onFocus);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [refresh, loadBreakingHeadlines]);
+  }, [refresh, loadBreakingNews]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -295,14 +336,14 @@ function Home() {
     const channel = supabase
       .channel("home-breaking-news-live")
       .on("postgres_changes", { event: "*", schema: "public", table: "update_news" }, () => {
-        void loadBreakingHeadlines();
+        void loadBreakingNews();
       })
       .subscribe();
     return () => {
       unsubNotif();
       void supabase.removeChannel(channel);
     };
-  }, [refresh, loadBreakingHeadlines]);
+  }, [refresh, loadBreakingNews]);
 
   const filteredItems = searchQuery.trim()
     ? FREQUENT_ITEMS.filter((i) => i.label.toLowerCase().includes(searchQuery.trim().toLowerCase()))
@@ -311,6 +352,63 @@ function Home() {
   const scrollToSchedule = () => {
     document.getElementById("schedule-section")?.scrollIntoView({ behavior: "smooth" });
   };
+
+  const selectedNewsIndex = breakingNews.findIndex((n) => n.id === openNewsId);
+  const selectedNews = selectedNewsIndex >= 0 ? breakingNews[selectedNewsIndex] : null;
+  const fallbackKeys = Object.keys(HEADLINE_CARD_STYLES);
+  const selectedNewsStyle = selectedNews
+    ? HEADLINE_CARD_STYLES[selectedNews.title_color] ??
+      HEADLINE_CARD_STYLES[fallbackKeys[selectedNewsIndex % fallbackKeys.length]]
+    : HEADLINE_CARD_STYLES.fuchsia;
+
+  function handleBreakingCardClick(item: BreakingNewsItem) {
+    const hasContent = Boolean(item.content?.trim());
+    const hasAudio = Boolean(item.audio_url?.trim());
+    const hasUrl = Boolean(item.website_url?.trim());
+
+    if (hasUrl && !hasContent && !hasAudio) {
+      const target = normalizeExternalUrl(item.website_url);
+      if (target) window.open(target, "_blank", "noopener,noreferrer");
+      return;
+    }
+
+    setOpenNewsId((prev) => (prev === item.id ? null : item.id));
+  }
+
+  async function handleCopyNews(item: BreakingNewsItem) {
+    const text = [
+      `🚨 BREAKING NEWS — ${item.title}`,
+      item.content?.trim() ? `\n${item.content.trim()}` : null,
+      item.website_url?.trim() ? `\n🔗 ${normalizeExternalUrl(item.website_url)}` : null,
+    ]
+      .filter(Boolean)
+      .join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success("စာသားကို Copy ကူးပြီးပါပြီ။");
+    } catch {
+      toast.error("Copy ကူးမရပါ။");
+    }
+  }
+
+  async function handleShareNews(item: BreakingNewsItem) {
+    const text = [
+      `🚨 BREAKING NEWS — ${item.title}`,
+      item.content?.trim() ? `\n${item.content.trim()}` : null,
+      item.website_url?.trim() ? `\n🔗 ${normalizeExternalUrl(item.website_url)}` : null,
+    ]
+      .filter(Boolean)
+      .join("\n");
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: item.title, text });
+        return;
+      } catch {
+        // Fallback to copy
+      }
+    }
+    await handleCopyNews(item);
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-[#d8ecff] via-[#eef6ff] to-[#f5f8fc] pb-12 text-slate-800">
@@ -400,7 +498,7 @@ function Home() {
               type="button"
               onClick={() => {
                 void refresh();
-                void loadBreakingHeadlines();
+                void loadBreakingNews();
               }}
               disabled={loading}
               className="flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-medium hover:bg-white/25 transition"
@@ -538,8 +636,8 @@ function Home() {
           </Link>
         </div>
 
-        {/* 7. BREAKING NEWS ခေါင်းစဉ်များ (၂ ကွက်တွဲ / ၃ ကွက်တွဲ) */}
-        {breakingHeadlines.length > 0 ? (
+        {/* 7. BREAKING NEWS ခေါင်းစဉ်များ (တစ်ခါတည်း ထောက်ဖတ်နိုင်ရန်) */}
+        {breakingNews.length > 0 ? (
           <section className="space-y-3 pt-2">
             <div className="flex items-center justify-between px-1">
               <div className="flex items-center gap-2">
@@ -559,28 +657,112 @@ function Home() {
               </Link>
             </div>
 
+            {/* နှိပ်ရွေးချယ်လိုက်သော သတင်း အသေးစိတ် ဖတ်ရန် အကွက် */}
+            {selectedNews ? (
+              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-md">
+                <div
+                  className={`flex items-center justify-between gap-2 bg-gradient-to-r ${selectedNewsStyle.header} px-4 py-3 text-white`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Flame className="size-4 shrink-0" />
+                    <h3 className="text-xs sm:text-sm font-extrabold leading-snug">
+                      {selectedNews.title}
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setOpenNewsId(null)}
+                    aria-label="ပိတ်ရန်"
+                    className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white/20 hover:bg-white/30 transition"
+                  >
+                    <X className="size-4" />
+                  </button>
+                </div>
+
+                <div className="space-y-3 p-4">
+                  {selectedNews.audio_url?.trim() ? (
+                    <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                      <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#0b3c78]">
+                        <Volume2 className="size-4" /> အသံဖိုင် နားဆင်ရန်
+                      </p>
+                      <audio
+                        controls
+                        preload="none"
+                        src={selectedNews.audio_url}
+                        className="w-full"
+                      />
+                    </div>
+                  ) : null}
+
+                  {selectedNews.content?.trim() ? (
+                    <div className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800">
+                      {selectedNews.content}
+                    </div>
+                  ) : null}
+
+                  {selectedNews.website_url?.trim() ? (
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        const target = normalizeExternalUrl(selectedNews.website_url);
+                        if (target) window.open(target, "_blank", "noopener,noreferrer");
+                      }}
+                      className="h-10 w-full gap-2 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 text-xs sm:text-sm font-extrabold text-white"
+                    >
+                      <ExternalLink className="size-4" /> Website / လင့်ခ်သို့ ဝင်ရောက်ကြည့်ရှုရန်
+                    </Button>
+                  ) : null}
+
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="text-xs font-bold"
+                      onClick={() => void handleCopyNews(selectedNews)}
+                    >
+                      <Copy className="mr-1.5 size-3.5" /> Copy ကူးမည်
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="text-xs font-bold"
+                      onClick={() => void handleShareNews(selectedNews)}
+                    >
+                      <Share2 className="mr-1.5 size-3.5" /> မျှဝေမည်
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
+            {/* ၂ ကွက်တွဲ / ၃ ကွက်တွဲ ခေါင်းစဉ်အကွက်များ */}
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-              {breakingHeadlines.map((news, idx) => {
-                const fallbackKeys = Object.keys(HEADLINE_CARD_STYLES);
-                const cardStyle =
+              {breakingNews.map((news, idx) => {
+                const isSelected = openNewsId === news.id;
+                const styleObj =
                   HEADLINE_CARD_STYLES[news.title_color] ??
                   HEADLINE_CARD_STYLES[fallbackKeys[idx % fallbackKeys.length]];
                 return (
-                  <Link
+                  <button
                     key={news.id}
-                    to="/update-news"
-                    className={`group flex flex-col justify-between rounded-2xl border p-3.5 shadow-sm transition active:scale-[0.98] hover:shadow-md ${cardStyle}`}
+                    type="button"
+                    onClick={() => handleBreakingCardClick(news)}
+                    className={`group flex flex-col justify-between rounded-2xl border p-3.5 text-left shadow-sm transition active:scale-[0.98] hover:shadow-md ${
+                      styleObj.card
+                    } ${isSelected ? styleObj.ring : ""}`}
                   >
                     <p className="line-clamp-3 text-xs sm:text-sm font-extrabold leading-snug">
                       {news.title}
                     </p>
                     <div className="mt-2.5 flex items-center justify-between text-[10px] font-bold opacity-75">
                       <span>#{mmNum(String(idx + 1))}</span>
-                      <span className="flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
-                        ဖတ်ရန် <ChevronRight className="size-3" />
+                      <span className="flex items-center gap-0.5">
+                        {isSelected ? "ပိတ်ရန်" : "ဖတ်ရန်"} <ChevronRight className="size-3" />
                       </span>
                     </div>
-                  </Link>
+                  </button>
                 );
               })}
             </div>
