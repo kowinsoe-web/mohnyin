@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import {
   Eye,
   RefreshCw,
@@ -32,6 +32,7 @@ import {
   Share2,
   X,
   Facebook,
+  Archive,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -77,6 +78,7 @@ export const Route = createFileRoute("/")({
 });
 
 const FB_PAGE_URL = "https://www.facebook.com/DistrictGuideApp";
+const LATEST_NEWS_LIMIT = 20;
 
 type BreakingNewsItem = {
   id: string;
@@ -196,6 +198,32 @@ const MM_MONTHS = [
   "ဒီဇင်ဘာ",
 ];
 
+function getMonthKey(iso?: string): string {
+  if (!iso) return "unknown";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "unknown";
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  return `${y}-${m}`;
+}
+
+function formatMonthLabel(monthKey: string): string {
+  if (monthKey === "unknown") return "အခြားမှတ်တမ်း";
+  const [yStr, mStr] = monthKey.split("-");
+  const mIdx = Number(mStr) - 1;
+  const monthName = MM_MONTHS[mIdx] ?? mStr;
+  return `${monthName} ${mmNum(yStr)}`;
+}
+
+function formatShortMmDate(iso?: string): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const day = mmNum(String(d.getDate()));
+  const month = MM_MONTHS[d.getMonth()];
+  return `${day} ${month}`;
+}
+
 function formatMyanmarClock(d: Date) {
   let h = d.getHours();
   const m = String(d.getMinutes()).padStart(2, "0");
@@ -253,6 +281,7 @@ function Home() {
     () => readCache<BreakingNewsItem[]>(BREAKING_CACHE_KEY) ?? []
   );
   const [openNewsId, setOpenNewsId] = useState<string | null>(null);
+  const [selectedMonth, setSelectedMonth] = useState<string>("latest");
 
   const loadBreakingNews = useCallback(async () => {
     try {
@@ -351,6 +380,31 @@ function Home() {
       void supabase.removeChannel(channel);
     };
   }, [refresh, loadBreakingNews]);
+
+  // လအလိုက် မှတ်တမ်းများ စုစည်းခြင်း
+  const monthGroups = useMemo(() => {
+    const map = new Map<string, BreakingNewsItem[]>();
+    for (const item of breakingNews) {
+      const key = getMonthKey(item.created_at);
+      const list = map.get(key) ?? [];
+      list.push(item);
+      map.set(key, list);
+    }
+    return Array.from(map.entries()).map(([key, items]) => ({
+      key,
+      label: formatMonthLabel(key),
+      items,
+    }));
+  }, [breakingNews]);
+
+  // ရွေးချယ်ထားသည့် စာရင်း (နောက်ဆုံး ၂၀ ပုဒ် သို့မဟုတ် သက်ဆိုင်ရာ လအလိုက်)
+  const displayedNews = useMemo(() => {
+    if (selectedMonth === "latest") {
+      return breakingNews.slice(0, LATEST_NEWS_LIMIT);
+    }
+    const found = monthGroups.find((g) => g.key === selectedMonth);
+    return found ? found.items : breakingNews.slice(0, LATEST_NEWS_LIMIT);
+  }, [breakingNews, selectedMonth, monthGroups]);
 
   const filteredItems = searchQuery.trim()
     ? FREQUENT_ITEMS.filter((i) => i.label.toLowerCase().includes(searchQuery.trim().toLowerCase()))
@@ -665,7 +719,7 @@ function Home() {
           </a>
         </div>
 
-        {/* 8. BREAKING NEWS ခေါင်းစဉ်များ (နောက်ဆုံးဝင်သည့် သတင်း အပေါ်ဆုံးတွင် ပေါ်စေရန်) */}
+        {/* 8. BREAKING NEWS (နောက်ဆုံး ၂၀ ပုဒ် + လအလိုက် မှတ်တမ်း) */}
         {breakingNews.length > 0 ? (
           <section className="space-y-3 pt-2">
             <div className="flex items-center justify-between px-1">
@@ -686,12 +740,54 @@ function Home() {
               </Link>
             </div>
 
+            {/* လအလိုက် ရွေးချယ်ကြည့်ရှုနိုင်သော Filter ခလုတ်တန်း */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedMonth("latest");
+                  setOpenNewsId(null);
+                }}
+                className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
+                  selectedMonth === "latest"
+                    ? "bg-red-600 text-white shadow-xs"
+                    : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                နောက်ဆုံး {mmNum(String(Math.min(breakingNews.length, LATEST_NEWS_LIMIT)))} ပုဒ်
+              </button>
+
+              {monthGroups.map((group) => {
+                const active = selectedMonth === group.key;
+                return (
+                  <button
+                    key={group.key}
+                    type="button"
+                    onClick={() => {
+                      setSelectedMonth(group.key);
+                      setOpenNewsId(null);
+                    }}
+                    className={`flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold transition ${
+                      active
+                        ? "bg-[#0d6efd] text-white shadow-xs"
+                        : "bg-white text-[#0b3c78] border border-blue-200/80 hover:bg-blue-50"
+                    }`}
+                  >
+                    <Archive className="size-3" />
+                    <span>{group.label}</span>
+                    <span className="opacity-80">({mmNum(String(group.items.length))})</span>
+                  </button>
+                );
+              })}
+            </div>
+
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-              {breakingNews.map((news, idx) => {
+              {displayedNews.map((news, idx) => {
                 const isSelected = openNewsId === news.id;
                 const styleObj =
                   HEADLINE_CARD_STYLES[news.title_color] ??
                   HEADLINE_CARD_STYLES[fallbackKeys[idx % fallbackKeys.length]];
+                const dateLabel = formatShortMmDate(news.created_at);
                 return (
                   <Fragment key={news.id}>
                     <button
@@ -705,7 +801,10 @@ function Home() {
                         {news.title}
                       </p>
                       <div className="mt-2.5 flex items-center justify-between text-[10px] font-bold opacity-75">
-                        <span>#{mmNum(String(idx + 1))}</span>
+                        <span>
+                          #{mmNum(String(idx + 1))}
+                          {dateLabel ? ` · ${dateLabel}` : ""}
+                        </span>
                         <span className="flex items-center gap-0.5">
                           {isSelected ? "ပိတ်ရန်" : "ဖတ်ရန်"} <ChevronRight className="size-3" />
                         </span>
