@@ -94,7 +94,7 @@ const FREQUENT_ITEMS: GridMenuItem[] = [
   { key: "phones", to: "/phones", label: "ဖုန်းနံပါတ်များ", icon: Phone },
   { key: "voice", to: "/public-voice", label: "ပြည်သူ့အသံ", icon: Megaphone },
   { key: "shopping", to: "/shopping", label: "ဈေးရောင်း/ဝယ်", icon: ShoppingBag },
-  { key: "news", to: "/update-news", label: "လမ်းသတင်း", icon: Flame },
+  { key: "news", to: "/update-news", label: "BREAKING NEWS", icon: Flame },
   { key: "lottery", to: "/lottery", label: "ထီတိုက်ရန်", icon: Ticket },
   { key: "operators", to: "/mobile-operators", label: "အော်ပရေတာ", icon: Smartphone },
   { key: "gold", to: "/gold-calculator", label: "ရွှေဈေးတွက်", icon: Coins },
