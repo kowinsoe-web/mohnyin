@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Eye,
   RefreshCw,
@@ -28,6 +28,7 @@ import {
   CalendarDays,
   type LucideIcon,
 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 import {
   fetchAppBundle,
   bumpViewers,
@@ -66,6 +67,24 @@ export const Route = createFileRoute("/")({
   }),
   component: Home,
 });
+
+type BreakingHeadlineItem = {
+  id: string;
+  title: string;
+  title_color: string;
+  sort_order: number;
+  is_visible: boolean;
+};
+
+const BREAKING_CACHE_KEY = "home-breaking-headlines-v1";
+
+const HEADLINE_CARD_STYLES: Record<string, string> = {
+  fuchsia: "border-rose-200 bg-gradient-to-br from-rose-50 to-red-50/70 text-rose-800",
+  emerald: "border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50/70 text-emerald-800",
+  amber: "border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50/70 text-amber-900",
+  blue: "border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50/70 text-blue-900",
+  rainbow: "border-purple-200 bg-gradient-to-br from-purple-50 to-pink-50/70 text-purple-900",
+};
 
 type GridMenuItem = {
   key: string;
@@ -186,6 +205,38 @@ function Home() {
   const [viewers, setViewers] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [now, setNow] = useState<Date>(() => new Date());
+  const [breakingHeadlines, setBreakingHeadlines] = useState<BreakingHeadlineItem[]>(
+    () => readCache<BreakingHeadlineItem[]>(BREAKING_CACHE_KEY) ?? []
+  );
+
+  const loadBreakingHeadlines = useCallback(async () => {
+    try {
+      const { data: rows, error } = await (supabase.from("update_news" as never) as unknown as {
+        select: (cols: string) => {
+          eq: (col: string, val: boolean) => {
+            order: (col: string, opts: { ascending: boolean }) => Promise<{
+              data: BreakingHeadlineItem[] | null;
+              error: unknown;
+            }>;
+          };
+        };
+      })
+        .select("id, title, title_color, sort_order, is_visible")
+        .eq("is_visible", true)
+        .order("sort_order", { ascending: true });
+
+      if (!error && Array.isArray(rows)) {
+        setBreakingHeadlines(rows);
+        writeCache(BREAKING_CACHE_KEY, rows);
+      }
+    } catch {
+      // Keep offline cache
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadBreakingHeadlines();
+  }, [loadBreakingHeadlines]);
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000);
@@ -217,6 +268,7 @@ function Home() {
     const tick = () => {
       if (typeof window !== "undefined" && window.navigator.onLine) {
         void refresh();
+        void loadBreakingHeadlines();
       }
     };
     const timer = setInterval(tick, 45_000);
@@ -233,17 +285,24 @@ function Home() {
       window.removeEventListener("online", onFocus);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [refresh]);
+  }, [refresh, loadBreakingHeadlines]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     const unsubNotif = subscribeNotifications(() => {
       void refresh();
     });
+    const channel = supabase
+      .channel("home-breaking-news-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "update_news" }, () => {
+        void loadBreakingHeadlines();
+      })
+      .subscribe();
     return () => {
       unsubNotif();
+      void supabase.removeChannel(channel);
     };
-  }, [refresh]);
+  }, [refresh, loadBreakingHeadlines]);
 
   const filteredItems = searchQuery.trim()
     ? FREQUENT_ITEMS.filter((i) => i.label.toLowerCase().includes(searchQuery.trim().toLowerCase()))
@@ -291,7 +350,6 @@ function Home() {
           <div className="pointer-events-none absolute -right-10 -top-12 size-44 rounded-full bg-white/10 blur-xl" />
           <div className="pointer-events-none absolute -bottom-14 left-10 size-40 rounded-full bg-cyan-300/15 blur-xl" />
 
-          {/* Top Row: Route Title (Left) + Online & Clock/Date (Right) */}
           <div className="relative flex items-start justify-between gap-2">
             <div className="flex items-center gap-1.5 text-xs font-medium text-blue-100">
               <span>မိုးညှင်း-မြစ်ကြီးနား-မိုးညှင်းရထားခရီးစဥ်</span>
@@ -314,7 +372,6 @@ function Home() {
                 <ChevronRight className="size-3 opacity-80" />
               </div>
 
-              {/* Online အောက်နားမှ နာရီ ၊ နေ့စွဲရက် ၊ နေ့နာမည် */}
               {hydrated ? (
                 <div className="text-right leading-tight">
                   <div className="flex items-center justify-end gap-1 text-xs font-extrabold text-amber-200 drop-shadow-xs">
@@ -341,7 +398,10 @@ function Home() {
             <span>ရထားအချိန်ဇယား · ဘူတာစာရင်း · လက်မှတ်ခ</span>
             <button
               type="button"
-              onClick={() => void refresh()}
+              onClick={() => {
+                void refresh();
+                void loadBreakingHeadlines();
+              }}
               disabled={loading}
               className="flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-medium hover:bg-white/25 transition"
             >
@@ -477,6 +537,55 @@ function Home() {
             </div>
           </Link>
         </div>
+
+        {/* 7. BREAKING NEWS ခေါင်းစဉ်များ (၂ ကွက်တွဲ / ၃ ကွက်တွဲ) */}
+        {breakingHeadlines.length > 0 ? (
+          <section className="space-y-3 pt-2">
+            <div className="flex items-center justify-between px-1">
+              <div className="flex items-center gap-2">
+                <span className="flex size-6 items-center justify-center rounded-full bg-red-600 text-white shadow-xs">
+                  <Flame className="size-3.5" />
+                </span>
+                <h2 className="text-sm font-extrabold tracking-wide text-red-700">
+                  BREAKING NEWS
+                </h2>
+              </div>
+              <Link
+                to="/update-news"
+                className="flex items-center gap-0.5 text-xs font-bold text-[#0d6efd] hover:underline"
+              >
+                <span>အားလုံးကြည့်ရန်</span>
+                <ChevronRight className="size-3.5" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+              {breakingHeadlines.map((news, idx) => {
+                const fallbackKeys = Object.keys(HEADLINE_CARD_STYLES);
+                const cardStyle =
+                  HEADLINE_CARD_STYLES[news.title_color] ??
+                  HEADLINE_CARD_STYLES[fallbackKeys[idx % fallbackKeys.length]];
+                return (
+                  <Link
+                    key={news.id}
+                    to="/update-news"
+                    className={`group flex flex-col justify-between rounded-2xl border p-3.5 shadow-sm transition active:scale-[0.98] hover:shadow-md ${cardStyle}`}
+                  >
+                    <p className="line-clamp-3 text-xs sm:text-sm font-extrabold leading-snug">
+                      {news.title}
+                    </p>
+                    <div className="mt-2.5 flex items-center justify-between text-[10px] font-bold opacity-75">
+                      <span>#{mmNum(String(idx + 1))}</span>
+                      <span className="flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
+                        ဖတ်ရန် <ChevronRight className="size-3" />
+                      </span>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        ) : null}
       </main>
 
       <MarqueeBar items={bundle.marquees} position="bottom" />
