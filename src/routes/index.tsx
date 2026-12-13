@@ -639,7 +639,35 @@ function Home() {
           </Link>
         </div>
 
-        {/* 7. BREAKING NEWS ခေါင်းစဉ်များ (တစ်ခါတည်း ထောက်ဖတ်နိုင်ရန်) */}
+        {/* 7. မိုးညှင်းခရိုင်လမ်းညွှန် Guide App Facebook Page (BREAKING NEWS အပေါ်တွင်) */}
+        <div className="pt-1">
+          <a
+            href={FB_PAGE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group flex w-full items-center justify-between rounded-2xl border border-blue-200/90 bg-gradient-to-r from-[#eef6ff] via-white to-[#f3e8ff] p-4 shadow-sm transition active:scale-[0.98] hover:shadow-md"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#1877f2] to-[#0a4dc2] text-white shadow-sm">
+                <Facebook className="size-5" />
+              </div>
+              <div className="min-w-0 text-left">
+                <p className="bg-gradient-to-r from-[#0d6efd] via-[#6d28d9] to-[#db2777] bg-clip-text text-sm sm:text-base font-extrabold leading-snug text-transparent">
+                  မိုးညှင်းခရိုင်လမ်းညွှန် Guide App
+                </p>
+                <p className="mt-0.5 flex items-center gap-1 text-xs font-bold text-[#1877f2]">
+                  <span>Facebook Page</span>
+                  <span className="text-[11px] font-medium text-slate-500">· ထောက်ကြည့်ရန်</span>
+                </p>
+              </div>
+            </div>
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-blue-100/80 text-[#1877f2] transition group-hover:translate-x-0.5">
+              <ExternalLink className="size-4" />
+            </div>
+          </a>
+        </div>
+
+        {/* 8. BREAKING NEWS ခေါင်းစဉ်များ (တစ်ခါတည်း ထောက်ဖတ်နိုင်ရန်) */}
         {breakingNews.length > 0 ? (
           <section className="space-y-3 pt-2">
             <div className="flex items-center justify-between px-1">
@@ -769,34 +797,6 @@ function Home() {
             </div>
           </section>
         ) : null}
-
-        {/* 8. မိုးညှင်းခရိုင်လမ်းညွှန် Guide App Facebook Page (ထောက်ကြည့်မှ ဖွင့်ပြမည့် Card) */}
-        <div className="pt-2">
-          <a
-            href={FB_PAGE_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group flex w-full items-center justify-between rounded-2xl border border-blue-200/90 bg-gradient-to-r from-[#eef6ff] via-white to-[#f3e8ff] p-4 shadow-sm transition active:scale-[0.98] hover:shadow-md"
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#1877f2] to-[#0a4dc2] text-white shadow-sm">
-                <Facebook className="size-5" />
-              </div>
-              <div className="min-w-0 text-left">
-                <p className="bg-gradient-to-r from-[#0d6efd] via-[#6d28d9] to-[#db2777] bg-clip-text text-sm sm:text-base font-extrabold leading-snug text-transparent">
-                  မိုးညှင်းခရိုင်လမ်းညွှန် Guide App
-                </p>
-                <p className="mt-0.5 flex items-center gap-1 text-xs font-bold text-[#1877f2]">
-                  <span>Facebook Page</span>
-                  <span className="text-[11px] font-medium text-slate-500">· ထောက်ကြည့်ရန်</span>
-                </p>
-              </div>
-            </div>
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-blue-100/80 text-[#1877f2] transition group-hover:translate-x-0.5">
-              <ExternalLink className="size-4" />
-            </div>
-          </a>
-        </div>
       </main>
 
       <MarqueeBar items={bundle.marquees} position="bottom" />
