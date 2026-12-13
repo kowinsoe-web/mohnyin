@@ -24,6 +24,8 @@ import {
   Calculator,
   ChevronRight,
   Download,
+  Clock,
+  CalendarDays,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -106,6 +108,50 @@ const FREQUENT_ITEMS: GridMenuItem[] = [
   { key: "more", to: "/calculations", label: "တွက်နည်းစုံ", icon: Calculator },
 ];
 
+const MM_DAYS = [
+  "တနင်္ဂနွေနေ့",
+  "တနင်္လာနေ့",
+  "အင်္ဂါနေ့",
+  "ဗုဒ္ဓဟူးနေ့",
+  "ကြာသပတေးနေ့",
+  "သောကြာနေ့",
+  "စနေနေ့",
+];
+
+const MM_MONTHS = [
+  "ဇန်နဝါရီ",
+  "ဖေဖော်ဝါရီ",
+  "မတ်",
+  "ဧပြီ",
+  "မေ",
+  "ဇွန်",
+  "ဇူလိုင်",
+  "ဩဂုတ်",
+  "စက်တင်ဘာ",
+  "အောက်တိုဘာ",
+  "နိုဝင်ဘာ",
+  "ဒီဇင်ဘာ",
+];
+
+function formatMyanmarClock(d: Date) {
+  let h = d.getHours();
+  const m = String(d.getMinutes()).padStart(2, "0");
+  const s = String(d.getSeconds()).padStart(2, "0");
+  const period = h < 12 ? "နံနက်" : h < 17 ? "မွန်းလွဲ" : "ည";
+  h = h % 12;
+  if (h === 0) h = 12;
+  const hh = String(h).padStart(2, "0");
+  return `${mmNum(`${hh}:${m}:${s}`)} ${period}`;
+}
+
+function formatMyanmarDate(d: Date) {
+  const day = mmNum(String(d.getDate()));
+  const month = MM_MONTHS[d.getMonth()];
+  const year = mmNum(String(d.getFullYear()));
+  const weekday = MM_DAYS[d.getDay()];
+  return `${day} ${month} ${year} · ${weekday}`;
+}
+
 const EMPTY: AppBundle = {
   stations: [],
   trains: [],
@@ -139,6 +185,12 @@ function Home() {
   const bundle = data ?? EMPTY;
   const [viewers, setViewers] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [now, setNow] = useState<Date>(() => new Date());
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -239,29 +291,46 @@ function Home() {
           <div className="pointer-events-none absolute -right-10 -top-12 size-44 rounded-full bg-white/10 blur-xl" />
           <div className="pointer-events-none absolute -bottom-14 left-10 size-40 rounded-full bg-cyan-300/15 blur-xl" />
 
+          {/* Top Row: Route Title (Left) + Online & Clock/Date (Right) */}
           <div className="relative flex items-start justify-between gap-2">
             <div className="flex items-center gap-1.5 text-xs font-medium text-blue-100">
               <span>မိုးညှင်း-မြစ်ကြီးနား-မိုးညှင်းရထားခရီးစဥ်</span>
               <Eye className="size-3.5 shrink-0 text-blue-200" />
             </div>
 
-            <div className="flex shrink-0 items-center gap-1 rounded-full bg-white/20 backdrop-blur-xs px-2.5 py-1 text-[11px] font-semibold text-white border border-white/20">
-              {online ? (
-                <>
-                  <Wifi className="size-3 text-emerald-300" />
-                  <span>Online</span>
-                </>
-              ) : (
-                <>
-                  <WifiOff className="size-3 text-amber-300" />
-                  <span>Offline</span>
-                </>
-              )}
-              <ChevronRight className="size-3 opacity-80" />
+            <div className="flex shrink-0 flex-col items-end gap-1">
+              <div className="flex items-center gap-1 rounded-full bg-white/20 backdrop-blur-xs px-2.5 py-1 text-[11px] font-semibold text-white border border-white/20">
+                {online ? (
+                  <>
+                    <Wifi className="size-3 text-emerald-300" />
+                    <span>Online</span>
+                  </>
+                ) : (
+                  <>
+                    <WifiOff className="size-3 text-amber-300" />
+                    <span>Offline</span>
+                  </>
+                )}
+                <ChevronRight className="size-3 opacity-80" />
+              </div>
+
+              {/* Online အောက်နားမှ နာရီ ၊ နေ့စွဲရက် ၊ နေ့နာမည် */}
+              {hydrated ? (
+                <div className="text-right leading-tight">
+                  <div className="flex items-center justify-end gap-1 text-xs font-extrabold text-amber-200 drop-shadow-xs">
+                    <Clock className="size-3 shrink-0" />
+                    <span>{formatMyanmarClock(now)}</span>
+                  </div>
+                  <div className="mt-0.5 flex items-center justify-end gap-1 text-[10px] sm:text-[11px] font-medium text-blue-100">
+                    <CalendarDays className="size-3 shrink-0 opacity-85" />
+                    <span>{formatMyanmarDate(now)}</span>
+                  </div>
+                </div>
+              ) : null}
             </div>
           </div>
 
-          <div className="relative mt-2.5 flex items-baseline gap-2">
+          <div className="relative mt-1.5 flex items-baseline gap-2">
             <span className="text-3xl sm:text-4xl font-extrabold tracking-tight">
               {viewers === null ? "…" : mmNum(viewers.toLocaleString("en-US"))}
             </span>
