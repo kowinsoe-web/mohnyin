@@ -31,6 +31,7 @@ import {
   Copy,
   Share2,
   X,
+  Facebook,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -75,6 +76,11 @@ export const Route = createFileRoute("/")({
   component: Home,
 });
 
+const FB_PAGE_URL = "https://www.facebook.com/DistrictGuideApp";
+const FB_PLUGIN_SRC = `https://www.facebook.com/plugins/page.php?href=${encodeURIComponent(
+  FB_PAGE_URL
+)}&tabs=timeline&width=500&height=650&small_header=true&adapt_container_width=true&hide_cover=false&show_facepile=false`;
+
 type BreakingNewsItem = {
   id: string;
   title: string;
@@ -84,7 +90,6 @@ type BreakingNewsItem = {
   audio_url: string;
   sort_order: number;
   is_visible: boolean;
-  created_at?: string;
 };
 
 const BREAKING_CACHE_KEY = "update-news-items-v1";
@@ -263,9 +268,9 @@ function Home() {
           };
         };
       })
-        .select("id, title, title_color, content, website_url, audio_url, sort_order, is_visible, created_at")
+        .select("id, title, title_color, content, website_url, audio_url, sort_order, is_visible")
         .eq("is_visible", true)
-        .order("created_at", { ascending: false });
+        .order("sort_order", { ascending: true });
 
       if (!error && Array.isArray(rows)) {
         setBreakingNews(rows);
@@ -658,7 +663,6 @@ function Home() {
               </Link>
             </div>
 
-            {/* နှိပ်ရွေးချယ်လိုက်သော သတင်း အသေးစိတ် ဖတ်ရန် အကွက် */}
             {selectedNews ? (
               <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-md">
                 <div
@@ -738,7 +742,6 @@ function Home() {
               </div>
             ) : null}
 
-            {/* ၂ ကွက်တွဲ / ၃ ကွက်တွဲ ခေါင်းစဉ်အကွက်များ */}
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               {breakingNews.map((news, idx) => {
                 const isSelected = openNewsId === news.id;
@@ -769,6 +772,62 @@ function Home() {
             </div>
           </section>
         ) : null}
+
+        {/* 8. Facebook Page Auto Feed (မိုးညှင်းခရိုင်လမ်းညွှန် Guide App) */}
+        <section className="space-y-2.5 pt-2">
+          <div className="flex items-center justify-between px-1">
+            <div className="flex items-center gap-2">
+              <span className="flex size-6 items-center justify-center rounded-full bg-[#1877f2] text-white shadow-xs">
+                <Facebook className="size-3.5" />
+              </span>
+              <h2 className="text-sm font-extrabold text-[#0b3c78]">
+                Facebook Page ပို့စ်များ
+              </h2>
+            </div>
+            <a
+              href={FB_PAGE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1 text-xs font-bold text-[#1877f2] hover:underline"
+            >
+              <span>Page ကြည့်ရန်</span>
+              <ExternalLink className="size-3" />
+            </a>
+          </div>
+
+          <div className="overflow-hidden rounded-2xl border border-blue-100/80 bg-white/95 shadow-sm">
+            {hydrated && online ? (
+              <div className="flex justify-center bg-white">
+                <iframe
+                  title="မိုးညှင်းခရိုင်လမ်းညွှန် Guide App Facebook Page"
+                  src={FB_PLUGIN_SRC}
+                  width="500"
+                  height="650"
+                  className="w-full max-w-[500px] border-0"
+                  scrolling="no"
+                  frameBorder="0"
+                  allowFullScreen
+                  allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+                />
+              </div>
+            ) : (
+              <div className="space-y-3 p-5 text-center">
+                <p className="text-xs font-medium text-slate-600">
+                  အင်တာနက် ချိတ်ဆက်ထားချိန်တွင် မိုးညှင်းခရိုင်လမ်းညွှန် Guide App ၏ Facebook ပို့စ်များကို တိုက်ရိုက် ဖတ်ရှုနိုင်ပါသည်။
+                </p>
+                <a
+                  href={FB_PAGE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#1877f2] px-4 py-2 text-xs font-bold text-white shadow-xs"
+                >
+                  <Facebook className="size-3.5" />
+                  <span>Facebook Page သို့ ဝင်ရောက်ရန်</span>
+                </a>
+              </div>
+            )}
+          </div>
+        </section>
       </main>
 
       <MarqueeBar items={bundle.marquees} position="bottom" />
