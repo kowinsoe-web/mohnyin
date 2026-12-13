@@ -84,6 +84,7 @@ type BreakingNewsItem = {
   audio_url: string;
   sort_order: number;
   is_visible: boolean;
+  created_at?: string;
 };
 
 const BREAKING_CACHE_KEY = "update-news-items-v1";
@@ -262,9 +263,9 @@ function Home() {
           };
         };
       })
-        .select("id, title, title_color, content, website_url, audio_url, sort_order, is_visible")
+        .select("id, title, title_color, content, website_url, audio_url, sort_order, is_visible, created_at")
         .eq("is_visible", true)
-        .order("sort_order", { ascending: true });
+        .order("created_at", { ascending: false });
 
       if (!error && Array.isArray(rows)) {
         setBreakingNews(rows);
