@@ -82,6 +82,28 @@ jobs:
               .trim();
           }
 
+          function isValidArticle(href, title) {
+            const cleanUrl = href.replace(/\/+$/, "");
+            if (
+              cleanUrl === "https://www.moi.gov.mm" ||
+              cleanUrl === "https://www.moi.gov.mm/iprd" ||
+              cleanUrl === "https://www.moi.gov.mm/iprd/taxonomy/term/8"
+            ) {
+              return false;
+            }
+            if (/\/(taxonomy|tag|user|search|node\/add|page)\b/i.test(cleanUrl)) {
+              return false;
+            }
+            if (
+              !title ||
+              title.length < 18 ||
+              /^(မူလစာမျက်နှာ|home|read more|ဆက်လက်ဖတ်ရှုရန်|ပိုမိုဖတ်ရှုရန်|သတင်းများ)$/i.test(title)
+            ) {
+              return false;
+            }
+            return true;
+          }
+
           (async () => {
             const siteOrigin = "https://www.moi.gov.mm";
             const listUrl = "https://www.moi.gov.mm/iprd/taxonomy/term/8";
@@ -94,10 +116,8 @@ jobs:
               let href = m[1].trim();
               if (href.startsWith("/")) href = siteOrigin + href;
               if (!href.startsWith(siteOrigin)) continue;
-              if (/\/(taxonomy|tag|user|search|node\/add)\b/i.test(href)) continue;
-
               const title = stripTags(m[2]);
-              if (title && title.length > 10 && !/^(read more|ဆက်လက်ဖတ်ရှုရန်)$/i.test(title) && !seen.has(href)) {
+              if (isValidArticle(href, title) && !seen.has(href)) {
                 seen.set(href, title);
               }
             }
@@ -107,9 +127,8 @@ jobs:
               while ((m = anchorRegex.exec(html)) !== null) {
                 let href = m[1].trim();
                 if (href.startsWith("/")) href = siteOrigin + href;
-                if (/\/(taxonomy|tag|page)\b/i.test(href)) continue;
                 const title = stripTags(m[2]);
-                if (title && title.length > 15 && !seen.has(href)) {
+                if (isValidArticle(href, title) && !seen.has(href)) {
                   seen.set(href, title);
                 }
               }
