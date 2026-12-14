@@ -82,45 +82,48 @@ jobs:
               .trim();
           }
 
+          const BLOCKED_TITLES = [
+            "မူလစာမျက်နှာ",
+            "သတင်းများ",
+            "အမြို့မြို့အနယ်နယ်သတင်းများ",
+            "ဝေးလံခေါင်ဖျားဒေသသတင်းများ",
+            "သတင်းဗီဒီယို",
+            "ကချင်ပြည်နယ်",
+            "ပြန်ကြားရေးနှင့် ပြည်သူ့ဆက်ဆံရေးဦးစီးဌာန"
+          ];
+
           (async () => {
             const siteOrigin = "https://www.moi.gov.mm";
             const listUrl = "https://www.moi.gov.mm/iprd/taxonomy/term/8";
             const html = await fetchHtml(listUrl);
 
+            // Narrow down to main content area so header/nav menu links are never touched
+            const mainMatch = html.match(/<(?:main|div[^>]+class="[^"]*(?:view-content|region-content|main-content)[^"]*")[^>]*>[\s\S]*$/i);
+            const contentArea = mainMatch ? mainMatch[0] : html;
+
             const articleUrls = [];
             const seen = new Set();
 
-            // 1. Capture every "Read more" link inside the Kachin taxonomy listing
-            const readMoreRegex = /<a[^>]+href="([^"#?]+)"[^>]*>\s*(?:Read more|ဆက်လက်ဖတ်ရှုရန်)\s*<\/a>/gi;
+            // Match every <a> whose stripped inner text starts with "Read more"
+            const anchorRegex = /<a[^>]+href="([^"#?]+)"[^>]*>([\s\S]*?)<\/a>/gi;
             let m;
-            while ((m = readMoreRegex.exec(html)) !== null) {
+            while ((m = anchorRegex.exec(contentArea)) !== null) {
               let href = m[1].trim();
+              const linkText = stripTags(m[2]);
+              if (!/^read more/i.test(linkText)) continue;
+
               if (href.startsWith("/")) href = siteOrigin + href;
               if (!href.startsWith(siteOrigin)) continue;
+              if (/\/(taxonomy|tag|user|search|node\/add|page|rss|feed)\b/i.test(href)) continue;
+
               if (!seen.has(href)) {
                 seen.add(href);
                 articleUrls.push(href);
               }
             }
 
-            // 2. Fallback: any /iprd/<slug> link that is not taxonomy/home/user/search
-            if (articleUrls.length === 0) {
-              const fallbackRegex = /<a[^>]+href="(\/iprd\/[^"#?]+|https?:\/\/www\.moi\.gov\.mm\/iprd\/[^"#?]+)"[^>]*>/gi;
-              while ((m = fallbackRegex.exec(html)) !== null) {
-                let href = m[1].trim();
-                if (href.startsWith("/")) href = siteOrigin + href;
-                const clean = href.replace(/\/+$/, "");
-                if (clean === "https://www.moi.gov.mm/iprd") continue;
-                if (/\/(taxonomy|tag|user|search|node\/add|page|rss|feed)\b/i.test(clean)) continue;
-                if (!seen.has(href)) {
-                  seen.add(href);
-                  articleUrls.push(href);
-                }
-              }
-            }
-
             const articles = articleUrls.slice(0, 15).reverse();
-            console.log("Found MOI article URLs:", articles.length);
+            console.log("Found MOI Read-more URLs:", articles.length);
 
             for (const articleUrl of articles) {
               const checkRes = await fetch(
@@ -135,7 +138,7 @@ jobs:
               let rawTitle = "";
               const h1Match = detailHtml.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
               if (h1Match) rawTitle = stripTags(h1Match[1]);
-              if (!rawTitle || /^(မူလစာမျက်နှာ|home|iprd)$/i.test(rawTitle)) {
+              if (!rawTitle || BLOCKED_TITLES.includes(rawTitle) || rawTitle.length < 20) {
                 const titleTag = detailHtml.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
                 if (titleTag) {
                   rawTitle = stripTags(titleTag[1]).split("|")[0].trim();
@@ -146,13 +149,13 @@ jobs:
               const scopeHtml = articleMatch ? articleMatch[1] : detailHtml;
               const pMatches = [...scopeHtml.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
                 .map((p) => stripTags(p[1]))
-                .filter((t) => t.length > 20 && !/^(share|posted on|submitted by|copyright)/i.test(t));
+                .filter((t) => t.length > 25 && !/^(share|posted on|submitted by|copyright|submitted by iprd)/i.test(t));
 
               const content = pMatches.length > 0 ? pMatches.join("\n\n") : rawTitle;
-              if (!rawTitle && pMatches.length > 0) {
-                rawTitle = pMatches[0].slice(0, 90) + "...";
+              if ((!rawTitle || BLOCKED_TITLES.includes(rawTitle) || rawTitle.length < 20) && pMatches.length > 0) {
+                rawTitle = pMatches[0].slice(0, 95) + "...";
               }
-              if (!rawTitle || /^(မူလစာမျက်နှာ|home)$/i.test(rawTitle)) continue;
+              if (!rawTitle || rawTitle.length < 20 || BLOCKED_TITLES.includes(rawTitle)) continue;
 
               const insertRes = await fetch(`${baseUrl}/rest/v1/update_news`, {
                 method: "POST",
