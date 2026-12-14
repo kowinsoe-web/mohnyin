@@ -55,7 +55,6 @@ import { LiveBoard } from "@/components/app/LiveBoard";
 import { NotificationsBell } from "@/components/app/NotificationsSection";
 import { AudioSection } from "@/components/app/AudioSection";
 import { RouteNewsSection } from "@/components/app/RouteNewsSection";
-import { TravelContent } from "@/components/app/TravelSection";
 
 export const Route = createFileRoute("/")({
   ssr: false,
@@ -103,7 +102,27 @@ type BreakingNewsItem = {
   created_at?: string;
 };
 
+type TravelGuidePost = {
+  id: string;
+  town: string;
+  category: string;
+  title: string;
+  content: string;
+  phone?: string;
+  website_url?: string;
+  image_url?: string;
+};
+
+const DEFAULT_TOWN_ORDER = [
+  "မြစ်ကြီးနား",
+  "မိုးကောင်း",
+  "ဖားကန့်",
+  "ဟိုပင်",
+  "မိုးညှင်း",
+];
+
 const BREAKING_CACHE_KEY = "update-news-items-v2";
+const TRAVEL_GUIDE_CACHE_KEY = "home-travel-guides-v1";
 
 const HEADLINE_CARD_STYLES: Record<
   string,
@@ -141,6 +160,27 @@ function normalizeExternalUrl(raw: string): string {
   if (!trimmed) return "";
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
   return `https://${trimmed}`;
+}
+
+function renderTextWithLinks(text: string) {
+  const urlRegex = /(https?:\/\/[^\s]+)/g;
+  const parts = text.split(urlRegex);
+  return parts.map((part, idx) => {
+    if (/^https?:\/\//i.test(part)) {
+      return (
+        <a
+          key={idx}
+          href={part}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-[#0d6efd] underline break-all font-semibold"
+        >
+          {part}
+        </a>
+      );
+    }
+    return <Fragment key={idx}>{part}</Fragment>;
+  });
 }
 
 type GridMenuItem = {
@@ -279,6 +319,42 @@ function getGreeting(): string {
   return "မင်္ဂလာ ညချမ်းပါ";
 }
 
+function mapRawTravelRows(rows: Record<string, unknown>[]): TravelGuidePost[] {
+  return rows.map((r, idx) => {
+    const title = String(r.title ?? r.business_name ?? r.name ?? `လမ်းညွှန် #${idx + 1}`);
+    const content = String(r.content ?? r.description ?? r.details ?? r.body ?? "");
+    const rawTown = String(r.town ?? r.city ?? r.township ?? r.location ?? "").trim();
+    const matchedTown =
+      rawTown ||
+      DEFAULT_TOWN_ORDER.find((t) => title.includes(t) || content.includes(t)) ||
+      "မိုးညှင်း";
+    const rawCat = String(r.category ?? r.type ?? r.post_type ?? "").trim();
+    const category = rawCat || (title.includes("ကြော်ငြာ") ? "ကြော်ငြာ" : "လမ်းညွှန်");
+    return {
+      id: String(r.id ?? `travel-${idx}`),
+      town: matchedTown,
+      category,
+      title,
+      content,
+      phone: r.phone ? String(r.phone) : r.contact ? String(r.contact) : undefined,
+      website_url: r.website_url
+        ? String(r.website_url)
+        : r.facebook_url
+          ? String(r.facebook_url)
+          : r.link
+            ? String(r.link)
+            : undefined,
+      image_url: r.image_url
+        ? String(r.image_url)
+        : r.photo_url
+          ? String(r.photo_url)
+          : r.image
+            ? String(r.image)
+            : undefined,
+    };
+  });
+}
+
 function Home() {
   useVersionCheck();
   const hydrated = useHydrated();
@@ -291,10 +367,54 @@ function Home() {
   const [breakingNews, setBreakingNews] = useState<BreakingNewsItem[]>(
     () => readCache<BreakingNewsItem[]>(BREAKING_CACHE_KEY) ?? []
   );
+  const [travelPosts, setTravelPosts] = useState<TravelGuidePost[]>(
+    () => readCache<TravelGuidePost[]>(TRAVEL_GUIDE_CACHE_KEY) ?? []
+  );
+  const [selectedTown, setSelectedTown] = useState<string>("အားလုံး");
+  const [activeTravelModal, setActiveTravelModal] = useState<TravelGuidePost | null>(null);
   const [openNewsId, setOpenNewsId] = useState<string | null>(null);
   const [selectedMonth, setSelectedMonth] = useState<string>("latest");
   const [showGuideFbEmbed, setShowGuideFbEmbed] = useState(false);
   const [showFbEmbed, setShowFbEmbed] = useState(false);
+
+  const loadTravelPosts = useCallback(async () => {
+    const candidateTables = [
+      "travel_guides",
+      "travel_ads",
+      "travel_posts",
+      "guides",
+      "directory_posts",
+      "posts",
+    ];
+    for (const tableName of candidateTables) {
+      try {
+        const { data: rows, error } = await (supabase.from(tableName as never) as unknown as {
+          select: (cols: string) => {
+            order: (
+              col: string,
+              opts: { ascending: boolean }
+            ) => Promise<{ data: Record<string, unknown>[] | null; error: unknown }>;
+          };
+        })
+          .select("*")
+          .order("created_at", { ascending: false });
+
+        if (!error && Array.isArray(rows) && rows.length > 0) {
+          const visibleRows = rows.filter(
+            (r) => r.is_visible !== false && r.is_approved !== false && r.status !== "rejected"
+          );
+          if (visibleRows.length > 0) {
+            const mapped = mapRawTravelRows(visibleRows);
+            setTravelPosts(mapped);
+            writeCache(TRAVEL_GUIDE_CACHE_KEY, mapped);
+            return;
+          }
+        }
+      } catch {
+        // Try next table
+      }
+    }
+  }, []);
 
   const loadBreakingNews = useCallback(async () => {
     try {
@@ -326,7 +446,8 @@ function Home() {
 
   useEffect(() => {
     void loadBreakingNews();
-  }, [loadBreakingNews]);
+    void loadTravelPosts();
+  }, [loadBreakingNews, loadTravelPosts]);
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000);
@@ -359,6 +480,7 @@ function Home() {
       if (typeof window !== "undefined" && window.navigator.onLine) {
         void refresh();
         void loadBreakingNews();
+        void loadTravelPosts();
       }
     };
     const timer = setInterval(tick, 45_000);
@@ -375,7 +497,7 @@ function Home() {
       window.removeEventListener("online", onFocus);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [refresh, loadBreakingNews]);
+  }, [refresh, loadBreakingNews, loadTravelPosts]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -393,6 +515,27 @@ function Home() {
       void supabase.removeChannel(channel);
     };
   }, [refresh, loadBreakingNews]);
+
+  const effectiveTravelPosts = useMemo(() => {
+    if (travelPosts.length > 0) return travelPosts;
+    if (bundle.posts && bundle.posts.length > 0) {
+      return mapRawTravelRows(bundle.posts as unknown as Record<string, unknown>[]);
+    }
+    return [];
+  }, [travelPosts, bundle.posts]);
+
+  const townTabs = useMemo(() => {
+    const allTowns = new Set<string>(DEFAULT_TOWN_ORDER);
+    for (const p of effectiveTravelPosts) {
+      if (p.town) allTowns.add(p.town);
+    }
+    return ["အားလုံး", ...Array.from(allTowns)];
+  }, [effectiveTravelPosts]);
+
+  const filteredTravelPosts = useMemo(() => {
+    if (selectedTown === "အားလုံး") return effectiveTravelPosts;
+    return effectiveTravelPosts.filter((p) => p.town === selectedTown);
+  }, [effectiveTravelPosts, selectedTown]);
 
   const monthGroups = useMemo(() => {
     const map = new Map<string, BreakingNewsItem[]>();
@@ -565,6 +708,7 @@ function Home() {
               onClick={() => {
                 void refresh();
                 void loadBreakingNews();
+                void loadTravelPosts();
               }}
               disabled={loading}
               className="flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-medium hover:bg-white/25 transition"
@@ -816,28 +960,93 @@ function Home() {
           ) : null}
         </section>
 
-        {/* 9. ခရီးသွားလမ်းညွှန် & ကြော်ငြာ Post များ (BREAKING NEWS အပေါ်တွင်) */}
-        <section className="space-y-3 pt-1">
-          <div className="flex items-center justify-between px-1">
-            <div className="flex items-center gap-2">
-              <span className="flex size-6 items-center justify-center rounded-full bg-[#0d6efd] text-white shadow-xs">
-                <Compass className="size-3.5" />
-              </span>
-              <h2 className="text-sm font-extrabold tracking-wide text-[#0b3c78]">
-                ခရီးသွားလမ်းညွှန် & ကြော်ငြာ Post များ
-              </h2>
+        {/* 9. လမ်းညွှန် & ကြော်ငြာ (Emerald Theme + မြို့ခွဲ Filter + ၂ ကွက်တွဲ / ၃ ကွက်တွဲ + Modal) */}
+        {effectiveTravelPosts.length > 0 ? (
+          <section className="space-y-3 pt-2">
+            <div className="flex items-center justify-between px-1">
+              <div className="flex items-center gap-2">
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-xs">
+                  <Compass className="size-3.5" />
+                </span>
+                <h2 className="text-base sm:text-lg font-extrabold leading-tight text-emerald-800">
+                  လမ်းညွှန် & ကြော်ငြာ
+                </h2>
+              </div>
+              <Link
+                to="/travel"
+                className="flex items-center gap-0.5 text-xs font-extrabold text-emerald-700 hover:underline"
+              >
+                <span>အားလုံးကြည့်ရန်</span>
+                <ChevronRight className="size-3.5" />
+              </Link>
             </div>
-            <Link
-              to="/travel"
-              className="flex items-center gap-0.5 text-xs font-bold text-[#0d6efd] hover:underline"
-            >
-              <span>အားလုံးကြည့်ရန်</span>
-              <ChevronRight className="size-3.5" />
-            </Link>
-          </div>
 
-          <TravelContent />
-        </section>
+            {/* မြို့ခွဲ Filter ခလုတ်တန်း */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+              {townTabs.map((town) => {
+                const active = selectedTown === town;
+                const count =
+                  town === "အားလုံး"
+                    ? effectiveTravelPosts.length
+                    : effectiveTravelPosts.filter((p) => p.town === town).length;
+                return (
+                  <button
+                    key={town}
+                    type="button"
+                    onClick={() => setSelectedTown(town)}
+                    className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-extrabold transition ${
+                      active
+                        ? "bg-emerald-600 text-white shadow-xs"
+                        : "bg-white text-emerald-800 border border-emerald-200 hover:bg-emerald-50"
+                    }`}
+                  >
+                    {town} ({mmNum(String(count))})
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* ၂ ကွက်တွဲ (Phone) / ၃ ကွက်တွဲ (Tablet & PC) */}
+            {filteredTravelPosts.length > 0 ? (
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                {filteredTravelPosts.map((post) => (
+                  <button
+                    key={post.id}
+                    type="button"
+                    onClick={() => setActiveTravelModal(post)}
+                    className="group flex flex-col justify-between rounded-2xl border border-emerald-200/90 bg-gradient-to-b from-emerald-50/80 via-white to-teal-50/50 p-3.5 text-left shadow-sm transition active:scale-[0.98] hover:shadow-md"
+                  >
+                    <div>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100/90 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-800">
+                        <MapPin className="size-3 shrink-0" />
+                        <span>{post.town}</span>
+                      </span>
+
+                      <h3 className="mt-2 line-clamp-2 text-sm font-extrabold leading-snug text-slate-900">
+                        {post.title}
+                      </h3>
+
+                      {post.content ? (
+                        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600">
+                          {post.content}
+                        </p>
+                      ) : null}
+                    </div>
+
+                    <div className="mt-3 flex items-center justify-between pt-1 text-xs font-extrabold text-emerald-700">
+                      <span>{post.category}</span>
+                      <ChevronRight className="size-3.5 opacity-80 transition group-hover:translate-x-0.5" />
+                    </div>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-emerald-100 bg-white p-4 text-center text-xs font-semibold text-slate-500">
+                {selectedTown} မြို့အတွက် လမ်းညွှန် & ကြော်ငြာ မရှိသေးပါ။
+              </div>
+            )}
+          </section>
+        ) : null}
 
         {/* 10. BREAKING NEWS (နောက်ဆုံး ၂၀ ပုဒ် + လအလိုက် မှတ်တမ်း) */}
         {breakingNews.length > 0 ? (
@@ -1015,6 +1224,79 @@ function Home() {
           </section>
         ) : null}
       </main>
+
+      {/* လမ်းညွှန် & ကြော်ငြာ အသေးစိတ် Popup Modal */}
+      {activeTravelModal ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          onClick={() => setActiveTravelModal(null)}
+        >
+          <div
+            className="flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-emerald-100 bg-emerald-50/80 px-4 py-3">
+              <div className="flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-extrabold text-white">
+                  <MapPin className="size-3" />
+                  <span>{activeTravelModal.town}</span>
+                </span>
+                <span className="text-xs font-bold text-emerald-800">
+                  · {activeTravelModal.category}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTravelModal(null)}
+                aria-label="ပိတ်ရန်"
+                className="flex size-8 items-center justify-center rounded-full bg-white text-slate-600 shadow-xs hover:bg-slate-100"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-3 overflow-y-auto p-5">
+              {activeTravelModal.image_url ? (
+                <img
+                  src={activeTravelModal.image_url}
+                  alt={activeTravelModal.title}
+                  className="max-h-60 w-full rounded-2xl object-cover border border-slate-100"
+                />
+              ) : null}
+
+              <h3 className="text-base font-extrabold leading-snug text-slate-900">
+                {activeTravelModal.title}
+              </h3>
+
+              {activeTravelModal.content ? (
+                <div className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800">
+                  {renderTextWithLinks(activeTravelModal.content)}
+                </div>
+              ) : null}
+
+              {activeTravelModal.phone ? (
+                <a
+                  href={`tel:${activeTravelModal.phone}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-50 px-3.5 py-2 text-xs font-extrabold text-[#0d6efd]"
+                >
+                  <Phone className="size-3.5" />
+                  <span>ဖုန်းခေါ်ရန် ({activeTravelModal.phone})</span>
+                </a>
+              ) : null}
+            </div>
+
+            <div className="border-t border-slate-100 p-4">
+              <Link
+                to="/travel"
+                onClick={() => setActiveTravelModal(null)}
+                className="flex w-full items-center justify-center rounded-2xl bg-emerald-600 px-4 py-3 text-center text-sm font-extrabold leading-snug text-white shadow-md hover:bg-emerald-700 transition"
+              >
+                လမ်းညွှန် & ကြော်ငြာ စာမျက်နှာသို့ သွားရန်
+              </Link>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       <MarqueeBar items={bundle.marquees} position="bottom" />
     </div>
