@@ -82,40 +82,24 @@ jobs:
               .trim();
           }
 
-          const BLOCKED_TITLES = [
-            "မူလစာမျက်နှာ",
-            "သတင်းများ",
-            "အမြို့မြို့အနယ်နယ်သတင်းများ",
-            "ဝေးလံခေါင်ဖျားဒေသသတင်းများ",
-            "သတင်းဗီဒီယို",
-            "ကချင်ပြည်နယ်",
-            "ပြန်ကြားရေးနှင့် ပြည်သူ့ဆက်ဆံရေးဦးစီးဌာန"
-          ];
-
           (async () => {
             const siteOrigin = "https://www.moi.gov.mm";
             const listUrl = "https://www.moi.gov.mm/iprd/taxonomy/term/8";
             const html = await fetchHtml(listUrl);
 
-            // Narrow down to main content area so header/nav menu links are never touched
+            // Narrow down to main content area so sidebar/trending links outside main list are ignored
             const mainMatch = html.match(/<(?:main|div[^>]+class="[^"]*(?:view-content|region-content|main-content)[^"]*")[^>]*>[\s\S]*$/i);
             const contentArea = mainMatch ? mainMatch[0] : html;
 
             const articleUrls = [];
             const seen = new Set();
 
-            // Match every <a> whose stripped inner text starts with "Read more"
-            const anchorRegex = /<a[^>]+href="([^"#?]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+            // Match all /iprd/news/<id> links directly
+            const newsRegex = /href="((?:https?:\/\/www\.moi\.gov\.mm)?\/iprd\/news\/\d+)"/gi;
             let m;
-            while ((m = anchorRegex.exec(contentArea)) !== null) {
+            while ((m = newsRegex.exec(contentArea)) !== null) {
               let href = m[1].trim();
-              const linkText = stripTags(m[2]);
-              if (!/^read more/i.test(linkText)) continue;
-
               if (href.startsWith("/")) href = siteOrigin + href;
-              if (!href.startsWith(siteOrigin)) continue;
-              if (/\/(taxonomy|tag|user|search|node\/add|page|rss|feed)\b/i.test(href)) continue;
-
               if (!seen.has(href)) {
                 seen.add(href);
                 articleUrls.push(href);
@@ -123,7 +107,7 @@ jobs:
             }
 
             const articles = articleUrls.slice(0, 15).reverse();
-            console.log("Found MOI Read-more URLs:", articles.length);
+            console.log("Found MOI /iprd/news/ URLs:", articles.length, articles.slice(-3));
 
             for (const articleUrl of articles) {
               const checkRes = await fetch(
@@ -138,7 +122,7 @@ jobs:
               let rawTitle = "";
               const h1Match = detailHtml.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
               if (h1Match) rawTitle = stripTags(h1Match[1]);
-              if (!rawTitle || BLOCKED_TITLES.includes(rawTitle) || rawTitle.length < 20) {
+              if (!rawTitle || /^(မူလစာမျက်နှာ|home|iprd|ကချင်ပြည်နယ်)$/i.test(rawTitle) || rawTitle.length < 15) {
                 const titleTag = detailHtml.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
                 if (titleTag) {
                   rawTitle = stripTags(titleTag[1]).split("|")[0].trim();
@@ -152,10 +136,10 @@ jobs:
                 .filter((t) => t.length > 25 && !/^(share|posted on|submitted by|copyright|submitted by iprd)/i.test(t));
 
               const content = pMatches.length > 0 ? pMatches.join("\n\n") : rawTitle;
-              if ((!rawTitle || BLOCKED_TITLES.includes(rawTitle) || rawTitle.length < 20) && pMatches.length > 0) {
+              if ((!rawTitle || rawTitle.length < 15) && pMatches.length > 0) {
                 rawTitle = pMatches[0].slice(0, 95) + "...";
               }
-              if (!rawTitle || rawTitle.length < 20 || BLOCKED_TITLES.includes(rawTitle)) continue;
+              if (!rawTitle || rawTitle.length < 15) continue;
 
               const insertRes = await fetch(`${baseUrl}/rest/v1/update_news`, {
                 method: "POST",
@@ -173,7 +157,7 @@ jobs:
                   is_visible: true,
                 }),
               });
-              console.log("Inserted MOI:", rawTitle.slice(0, 40), insertRes.status, await insertRes.text());
+              console.log("Inserted MOI:", articleUrl, rawTitle.slice(0, 35), insertRes.status, await insertRes.text());
             }
           })();
           '
