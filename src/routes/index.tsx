@@ -108,7 +108,7 @@ type TravelGuidePost = {
   category: string;
   title: string;
   content: string;
-  phone?: string;
+  phones: string[];
   website_url?: string;
   image_url?: string;
 };
@@ -122,7 +122,7 @@ const DEFAULT_TOWN_ORDER = [
 ];
 
 const BREAKING_CACHE_KEY = "update-news-items-v2";
-const TRAVEL_GUIDE_CACHE_KEY = "home-travel-guides-v1";
+const TRAVEL_GUIDE_CACHE_KEY = "home-travel-guides-v2";
 
 const HEADLINE_CARD_STYLES: Record<
   string,
@@ -160,6 +160,38 @@ function normalizeExternalUrl(raw: string): string {
   if (!trimmed) return "";
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
   return `https://${trimmed}`;
+}
+
+function isValidMyanmarPhone(raw: string): boolean {
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length < 7 || digits.length > 13) return false;
+  if (/^0+$/.test(digits)) return false;
+  return true;
+}
+
+function extractValidPhones(rawPhoneField: unknown, content: string): string[] {
+  const found: string[] = [];
+  const addIfValid = (candidate: string) => {
+    const clean = candidate.trim();
+    if (!isValidMyanmarPhone(clean)) return;
+    const normalizedDigits = clean.replace(/\D/g, "");
+    if (!found.some((existing) => existing.replace(/\D/g, "") === normalizedDigits)) {
+      found.push(clean);
+    }
+  };
+
+  if (rawPhoneField) {
+    const parts = String(rawPhoneField).split(/[,/|\n]+/);
+    for (const part of parts) addIfValid(part);
+  }
+
+  const phoneRegex = /(?:\+?95|09)[\s-]?\d(?:[\s-]?\d){6,9}/g;
+  const matches = content.match(phoneRegex);
+  if (matches) {
+    for (const m of matches) addIfValid(m);
+  }
+
+  return found;
 }
 
 function renderTextWithLinks(text: string) {
@@ -330,13 +362,14 @@ function mapRawTravelRows(rows: Record<string, unknown>[]): TravelGuidePost[] {
       "မိုးညှင်း";
     const rawCat = String(r.category ?? r.type ?? r.post_type ?? "").trim();
     const category = rawCat || (title.includes("ကြော်ငြာ") ? "ကြော်ငြာ" : "လမ်းညွှန်");
+    const phones = extractValidPhones(r.phone ?? r.contact, `${title}\n${content}`);
     return {
       id: String(r.id ?? `travel-${idx}`),
       town: matchedTown,
       category,
       title,
       content,
-      phone: r.phone ? String(r.phone) : r.contact ? String(r.contact) : undefined,
+      phones,
       website_url: r.website_url
         ? String(r.website_url)
         : r.facebook_url
@@ -1274,14 +1307,19 @@ function Home() {
                 </div>
               ) : null}
 
-              {activeTravelModal.phone ? (
-                <a
-                  href={`tel:${activeTravelModal.phone}`}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-50 px-3.5 py-2 text-xs font-extrabold text-[#0d6efd]"
-                >
-                  <Phone className="size-3.5" />
-                  <span>ဖုန်းခေါ်ရန် ({activeTravelModal.phone})</span>
-                </a>
+              {activeTravelModal.phones.length > 0 ? (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {activeTravelModal.phones.map((ph) => (
+                    <a
+                      key={ph}
+                      href={`tel:${ph.replace(/\s+/g, "")}`}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-blue-50 px-3.5 py-2 text-xs font-extrabold text-[#0d6efd] hover:bg-blue-100 transition"
+                    >
+                      <Phone className="size-3.5" />
+                      <span>ဖုန်းခေါ်ရန် ({ph})</span>
+                    </a>
+                  ))}
+                </div>
               ) : null}
             </div>
 
