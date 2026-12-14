@@ -17,26 +17,22 @@ jobs:
     steps:
       - name: Fetch BBC Burmese Latest Video & Update Supabase
         run: |
-          # Resolve @BBCNewsBurmese channel_id & latest video reliably via yt-dlp
-          VIDEO_JSON=$(yt-dlp --dump-single-json --flat-playlist --playlist-items 1 "https://www.youtube.com/@BBCNewsBurmese/videos")
-          export VIDEO_JSON
+          # Fetch @BBCNewsBurmese with consent cookie via built-in curl to extract exact channelId
+          CHANNEL_ID=$(curl -sL -H "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64)" -H "Cookie: CONSENT=YES+cb.20210328-17-p0.en+FX+999" "https://www.youtube.com/@BBCNewsBurmese" | grep -oE '"(externalId|channelId)":"UC[a-zA-Z0-9_-]{22}"' | head -n 1 | grep -oE 'UC[a-zA-Z0-9_-]{22}')
+          echo "Resolved Channel ID: $CHANNEL_ID"
+          export CHANNEL_ID
 
           node -e '
+          const https = require("https");
+
           if (!process.env.SUPABASE_URL || !process.env.SUPABASE_KEY) {
             throw new Error("Missing VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_KEY");
           }
 
-          const data = JSON.parse(process.env.VIDEO_JSON || "{}");
-          const entry = Array.isArray(data.entries) ? data.entries[0] : data;
-
-          if (!entry || !entry.id || !entry.title) {
-            throw new Error("Could not extract latest video from @BBCNewsBurmese");
+          const channelId = (process.env.CHANNEL_ID || "").trim();
+          if (!channelId) {
+            throw new Error("Failed to resolve @BBCNewsBurmese channelId");
           }
-
-          const videoId = entry.id.trim();
-          const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
-          const title = entry.title.trim();
-          const content = (entry.description || title).trim().slice(0, 600);
 
           const baseUrl = process.env.SUPABASE_URL.replace(/\/+$/, "");
           const apiKey = process.env.SUPABASE_KEY;
@@ -48,7 +44,50 @@ jobs:
             return h;
           }
 
+          function fetchText(url) {
+            return new Promise((resolve, reject) => {
+              https.get(url, {
+                headers: { "User-Agent": "Mozilla/5.0" }
+              }, (res) => {
+                let data = "";
+                res.on("data", (chunk) => data += chunk);
+                res.on("end", () => resolve(data));
+              }).on("error", reject);
+            });
+          }
+
+          function decodeXml(str) {
+            return str
+              .replace(/&amp;/g, "&")
+              .replace(/&quot;/g, "\"")
+              .replace(/&apos;/g, "\x27")
+              .replace(/&lt;/g, "<")
+              .replace(/&gt;/g, ">")
+              .trim();
+          }
+
           (async () => {
+            // Fetch official YouTube RSS feed (no bot/cookie blocks)
+            const rssXml = await fetchText(`https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`);
+            const firstEntry = rssXml.match(/<entry>([\s\S]*?)<\/entry>/i);
+            if (!firstEntry) {
+              throw new Error("No video entry found in RSS feed");
+            }
+
+            const entryXml = firstEntry[1];
+            const vidMatch = entryXml.match(/<yt:videoId>([^<]+)<\/yt:videoId>/i);
+            const titleMatch = entryXml.match(/<title>([\s\S]*?)<\/title>/i);
+            const descMatch = entryXml.match(/<media:description>([\s\S]*?)<\/media:description>/i);
+
+            if (!vidMatch || !titleMatch) {
+              throw new Error("Missing videoId or title in RSS entry");
+            }
+
+            const videoId = vidMatch[1].trim();
+            const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
+            const title = decodeXml(titleMatch[1]);
+            const content = descMatch ? decodeXml(descMatch[1]).slice(0, 600) : title;
+
             console.log("Latest BBC Video:", videoId, title);
 
             // Check if this exact latest video is already saved
