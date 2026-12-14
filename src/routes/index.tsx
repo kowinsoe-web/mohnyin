@@ -78,6 +78,10 @@ export const Route = createFileRoute("/")({
 });
 
 const FB_PAGE_URL = "https://www.facebook.com/DistrictGuideApp";
+const GUIDE_FB_PLUGIN_SRC = `https://www.facebook.com/plugins/page.php?href=${encodeURIComponent(
+  FB_PAGE_URL
+)}&tabs=timeline&width=500&height=380&small_header=true&adapt_container_width=true&hide_cover=true&show_facepile=false`;
+
 const LATEST_FB_POST_PAGE_URL = "https://www.facebook.com/profile.php?id=61578909734862";
 const LATEST_FB_POST_PLUGIN_SRC = `https://www.facebook.com/plugins/page.php?href=${encodeURIComponent(
   LATEST_FB_POST_PAGE_URL
@@ -287,6 +291,7 @@ function Home() {
   );
   const [openNewsId, setOpenNewsId] = useState<string | null>(null);
   const [selectedMonth, setSelectedMonth] = useState<string>("latest");
+  const [showGuideFbEmbed, setShowGuideFbEmbed] = useState(false);
   const [showFbEmbed, setShowFbEmbed] = useState(false);
 
   const loadBreakingNews = useCallback(async () => {
@@ -695,33 +700,62 @@ function Home() {
           </Link>
         </div>
 
-        {/* 7. မိုးညှင်းခရိုင်လမ်းညွှန် Guide App Facebook Page */}
-        <div className="pt-1">
-          <a
-            href={FB_PAGE_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group flex w-full items-center justify-between rounded-2xl border border-blue-200/90 bg-gradient-to-r from-[#eef6ff] via-white to-[#f3e8ff] p-4 shadow-sm transition active:scale-[0.98] hover:shadow-md"
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#1877f2] to-[#0a4dc2] text-white shadow-sm">
+        {/* 7. မိုးညှင်းခရိုင်လမ်းညွှန် Guide App Card (နောက်ဆုံး Post ဖွင့်ကြည့်နိုင်ရန်) */}
+        <section className="overflow-hidden rounded-2xl border border-blue-200/90 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 bg-gradient-to-r from-[#eef6ff] via-white to-[#f3e8ff] px-4 py-3 border-b border-blue-100">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#1877f2] to-[#0a4dc2] text-white shadow-xs">
                 <Facebook className="size-5" />
               </div>
-              <div className="min-w-0 text-left">
-                <p className="bg-gradient-to-r from-[#0d6efd] via-[#6d28d9] to-[#db2777] bg-clip-text text-sm sm:text-base font-extrabold leading-snug text-transparent">
-                  မိုးညှင်းခရိုင်လမ်းညွှန် Guide App
-                </p>
-                <p className="mt-0.5 flex items-center gap-1 text-xs font-bold text-[#1877f2]">
-                  <span>Facebook Page</span>
-                  <span className="text-[11px] font-medium text-slate-500">· ထောက်ကြည့်ရန်</span>
-                </p>
-              </div>
+              <h2 className="bg-gradient-to-r from-[#0d6efd] via-[#6d28d9] to-[#db2777] bg-clip-text text-sm sm:text-base font-extrabold leading-snug text-transparent">
+                မိုးညှင်းခရိုင်လမ်းညွှန် Guide App
+              </h2>
             </div>
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-blue-100/80 text-[#1877f2] transition group-hover:translate-x-0.5">
-              <ExternalLink className="size-4" />
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setShowGuideFbEmbed((v) => !v)}
+                className="rounded-full border border-blue-200 bg-white px-3 py-1.5 text-xs font-bold text-[#0b3c78] hover:bg-blue-50 transition"
+              >
+                {showGuideFbEmbed ? "ပိတ်ရန်" : "ဒီမှာဖွင့်ကြည့်ရန်"}
+              </button>
+              <a
+                href={FB_PAGE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1 rounded-full bg-[#1877f2] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:opacity-95"
+              >
+                <span>ကြည့်ရန်</span>
+                <ExternalLink className="size-3.5" />
+              </a>
             </div>
-          </a>
-        </div>
+          </div>
+
+          {showGuideFbEmbed ? (
+            <div className="bg-slate-50 p-2">
+              {hydrated && online ? (
+                <div className="flex justify-center overflow-hidden rounded-xl bg-white">
+                  <iframe
+                    title="မိုးညှင်းခရိုင်လမ်းညွှန် Guide App Facebook Page"
+                    src={GUIDE_FB_PLUGIN_SRC}
+                    width="500"
+                    height="380"
+                    className="w-full max-w-[500px] border-0"
+                    scrolling="no"
+                    frameBorder="0"
+                    allowFullScreen
+                    allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+                  />
+                </div>
+              ) : (
+                <p className="py-4 text-center text-xs text-slate-600">
+                  အင်တာနက် ချိတ်ဆက်ထားမှသာ တိုက်ရိုက် ဖွင့်ကြည့်နိုင်ပါမည်။
+                </p>
+              )}
+            </div>
+          ) : null}
+        </section>
 
         {/* 8. လျှပ်စစ်မီးသတင်း Card (BREAKING NEWS အပေါ်တွင်) */}
         <section className="overflow-hidden rounded-2xl border border-amber-200/90 bg-white shadow-sm">
