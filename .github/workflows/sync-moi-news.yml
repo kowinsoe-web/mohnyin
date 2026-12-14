@@ -87,7 +87,6 @@ jobs:
             const listUrl = "https://www.moi.gov.mm/iprd/taxonomy/term/8";
             const html = await fetchHtml(listUrl);
 
-            // Narrow down to main view-content so sidebar popular news are excluded
             const viewMatch = html.match(/<div[^>]+class="[^"]*view-content[^"]*"[^>]*>[\s\S]*$/i);
             const contentArea = viewMatch ? viewMatch[0] : html;
 
@@ -100,10 +99,9 @@ jobs:
               idMap.set(idNum, href);
             }
 
-            // Sort by numeric news ID ascending so highest (newest) IDs are inserted last & appear on top
             const sortedArticles = Array.from(idMap.entries())
               .sort((a, b) => a[0] - b[0])
-              .slice(-15)
+              .slice(-40)
               .map((entry) => entry[1]);
 
             console.log("Found MOI news URLs:", sortedArticles.length, sortedArticles);
