@@ -2,7 +2,7 @@ name: Sync MOI Kachin News
 
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "*/20 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -60,7 +60,7 @@ jobs:
                 res.on("end", () => resolve(data));
               });
               req.on("error", reject);
-              req.setTimeout(20000, () => {
+              req.setTimeout(25000, () => {
                 req.destroy(new Error("Request timeout"));
               });
             });
@@ -82,62 +82,28 @@ jobs:
               .trim();
           }
 
-          function isValidArticle(href, title) {
-            const cleanUrl = href.replace(/\/+$/, "");
-            if (
-              cleanUrl === "https://www.moi.gov.mm" ||
-              cleanUrl === "https://www.moi.gov.mm/iprd" ||
-              cleanUrl === "https://www.moi.gov.mm/iprd/taxonomy/term/8"
-            ) {
-              return false;
-            }
-            if (/\/(taxonomy|tag|user|search|node\/add|page)\b/i.test(cleanUrl)) {
-              return false;
-            }
-            if (
-              !title ||
-              title.length < 18 ||
-              /^(မူလစာမျက်နှာ|home|read more|ဆက်လက်ဖတ်ရှုရန်|ပိုမိုဖတ်ရှုရန်|သတင်းများ)$/i.test(title)
-            ) {
-              return false;
-            }
-            return true;
-          }
-
           (async () => {
             const siteOrigin = "https://www.moi.gov.mm";
             const listUrl = "https://www.moi.gov.mm/iprd/taxonomy/term/8";
             const html = await fetchHtml(listUrl);
 
-            const seen = new Map();
-            const headingLinkRegex = /<h[1-4][^>]*>[\s\S]*?<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?<\/h[1-4]>/gi;
+            const nodeUrls = [];
+            const seen = new Set();
+            const nodeRegex = /href="((?:https?:\/\/www\.moi\.gov\.mm)?\/iprd\/node\/\d+)"/gi;
             let m;
-            while ((m = headingLinkRegex.exec(html)) !== null) {
+            while ((m = nodeRegex.exec(html)) !== null) {
               let href = m[1].trim();
               if (href.startsWith("/")) href = siteOrigin + href;
-              if (!href.startsWith(siteOrigin)) continue;
-              const title = stripTags(m[2]);
-              if (isValidArticle(href, title) && !seen.has(href)) {
-                seen.set(href, title);
+              if (!seen.has(href)) {
+                seen.add(href);
+                nodeUrls.push(href);
               }
             }
 
-            if (seen.size === 0) {
-              const anchorRegex = /<a[^>]+href="(\/iprd\/[^"#?]+|https?:\/\/www\.moi\.gov\.mm\/iprd\/[^"#?]+)"[^>]*>([\s\S]*?)<\/a>/gi;
-              while ((m = anchorRegex.exec(html)) !== null) {
-                let href = m[1].trim();
-                if (href.startsWith("/")) href = siteOrigin + href;
-                const title = stripTags(m[2]);
-                if (isValidArticle(href, title) && !seen.has(href)) {
-                  seen.set(href, title);
-                }
-              }
-            }
+            const articles = nodeUrls.slice(0, 15).reverse();
+            console.log("Found MOI node URLs:", articles.length);
 
-            const articles = Array.from(seen.entries()).slice(0, 15).reverse();
-            console.log("Found MOI Kachin articles:", articles.length);
-
-            for (const [articleUrl, rawTitle] of articles) {
+            for (const articleUrl of articles) {
               const checkRes = await fetch(
                 `${baseUrl}/rest/v1/update_news?website_url=eq.${encodeURIComponent(articleUrl)}&select=id`,
                 { headers: supabaseHeaders() }
@@ -145,20 +111,29 @@ jobs:
               const existing = await checkRes.json();
               if (Array.isArray(existing) && existing.length > 0) continue;
 
-              let content = rawTitle;
-              try {
-                const detailHtml = await fetchHtml(articleUrl);
-                const articleMatch = detailHtml.match(/<(?:article|div[^>]+class="[^"]*(?:field--name-body|node__content|content)[^"]*")[^>]*>([\s\S]*?)<\/(?:article|div)>/i);
-                const scopeHtml = articleMatch ? articleMatch[1] : detailHtml;
-                const pMatches = [...scopeHtml.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
-                  .map((p) => stripTags(p[1]))
-                  .filter((t) => t.length > 20 && !/^(share|posted on|submitted by|copyright)/i.test(t));
-                if (pMatches.length > 0) {
-                  content = pMatches.join("\n\n");
+              const detailHtml = await fetchHtml(articleUrl);
+
+              let rawTitle = "";
+              const h1Match = detailHtml.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+              if (h1Match) rawTitle = stripTags(h1Match[1]);
+              if (!rawTitle || /^(မူလစာမျက်နှာ|home|iprd)$/i.test(rawTitle)) {
+                const titleTag = detailHtml.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+                if (titleTag) {
+                  rawTitle = stripTags(titleTag[1]).split("|")[0].trim();
                 }
-              } catch (e) {
-                console.log("Detail fetch fallback for:", articleUrl);
               }
+
+              const articleMatch = detailHtml.match(/<(?:article|div[^>]+class="[^"]*(?:field--name-body|node__content|region-content)[^"]*")[^>]*>([\s\S]*?)<\/(?:article|div)>/i);
+              const scopeHtml = articleMatch ? articleMatch[1] : detailHtml;
+              const pMatches = [...scopeHtml.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
+                .map((p) => stripTags(p[1]))
+                .filter((t) => t.length > 20 && !/^(share|posted on|submitted by|copyright)/i.test(t));
+
+              const content = pMatches.length > 0 ? pMatches.join("\n\n") : rawTitle;
+              if (!rawTitle && pMatches.length > 0) {
+                rawTitle = pMatches[0].slice(0, 90) + "...";
+              }
+              if (!rawTitle) continue;
 
               const insertRes = await fetch(`${baseUrl}/rest/v1/update_news`, {
                 method: "POST",
@@ -176,7 +151,7 @@ jobs:
                   is_visible: true,
                 }),
               });
-              console.log("Inserted:", rawTitle.slice(0, 40), insertRes.status, await insertRes.text());
+              console.log("Inserted MOI:", rawTitle.slice(0, 40), insertRes.status, await insertRes.text());
             }
           })();
           '
