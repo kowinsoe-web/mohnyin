@@ -33,27 +33,28 @@ jobs:
 
       - name: Prepare output folder
         run: |
+          rm -rf pages-out
           if [ -d "dist-static" ]; then
-            mv dist-static pages-out
+            cp -r dist-static pages-out
           elif [ -d "static/dist" ]; then
-            mv static/dist pages-out
+            cp -r static/dist pages-out
           elif [ -d "dist" ]; then
-            mv dist pages-out
+            cp -r dist pages-out
           else
             echo "Build folders found:"
             find . -maxdepth 3 -name "index.html"
             exit 1
           fi
+          ls -la pages-out
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v4
+        uses: actions/upload-pages-artifact@v3
         with:
-          path: './pages-out'
+          path: 'pages-out'
 
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
-
