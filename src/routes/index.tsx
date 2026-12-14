@@ -33,7 +33,7 @@ import {
   X,
   Facebook,
   Archive,
-  Store,
+  Compass,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -55,6 +55,7 @@ import { LiveBoard } from "@/components/app/LiveBoard";
 import { NotificationsBell } from "@/components/app/NotificationsSection";
 import { AudioSection } from "@/components/app/AudioSection";
 import { RouteNewsSection } from "@/components/app/RouteNewsSection";
+import { TravelContent } from "@/components/app/TravelSection";
 
 export const Route = createFileRoute("/")({
   ssr: false,
@@ -101,31 +102,6 @@ type BreakingNewsItem = {
   is_visible: boolean;
   created_at?: string;
 };
-
-type GuideAdItem = {
-  id: string;
-  town: string;
-  category: string;
-  title: string;
-  content: string;
-  phone?: string;
-  website_url?: string;
-  image_url?: string;
-};
-
-const KNOWN_TOWNS = [
-  "မိုးညှင်း",
-  "ဟိုပင်",
-  "မိုးကောင်း",
-  "မြစ်ကြီးနား",
-  "အင်းတော်ကြီး",
-  "နန့်မွန်း",
-  "လုံးတုံ",
-  "ဖားကန့်",
-  "ကသာ",
-  "ဗန်းမော်",
-  "ပူတာအို",
-];
 
 const BREAKING_CACHE_KEY = "update-news-items-v2";
 
@@ -319,8 +295,6 @@ function Home() {
   const [selectedMonth, setSelectedMonth] = useState<string>("latest");
   const [showGuideFbEmbed, setShowGuideFbEmbed] = useState(false);
   const [showFbEmbed, setShowFbEmbed] = useState(false);
-  const [selectedTown, setSelectedTown] = useState<string>("အားလုံး");
-  const [openGuideId, setOpenGuideId] = useState<string | null>(null);
 
   const loadBreakingNews = useCallback(async () => {
     try {
@@ -419,61 +393,6 @@ function Home() {
       void supabase.removeChannel(channel);
     };
   }, [refresh, loadBreakingNews]);
-
-  // Lovable (bundle.posts) မှ လမ်းညွှန် & ကြော်ငြာ Post များကိုသာ ဆွဲယူစီစဉ်ခြင်း
-  const allGuideAds = useMemo<GuideAdItem[]>(() => {
-    return (bundle.posts ?? []).map((p: Record<string, unknown>, idx) => {
-      const title = String(p.title ?? p.name ?? `လမ်းညွှန် #${idx + 1}`);
-      const content = String(p.content ?? p.description ?? p.body ?? "");
-      const explicitTown = String(p.town ?? p.city ?? p.location ?? p.township ?? "").trim();
-      const matchedTown =
-        explicitTown ||
-        KNOWN_TOWNS.find((t) => title.includes(t) || content.includes(t)) ||
-        "မိုးညှင်း";
-      const rawCat = String(p.category ?? p.type ?? p.tag ?? "").trim();
-      const category =
-        rawCat || (title.includes("ကြော်ငြာ") ? "ကြော်ငြာ" : "လမ်းညွှန်");
-      return {
-        id: String(p.id ?? `post-${idx}`),
-        town: matchedTown,
-        category,
-        title,
-        content,
-        phone: p.phone ? String(p.phone) : p.contact ? String(p.contact) : undefined,
-        website_url: p.website_url
-          ? String(p.website_url)
-          : p.url
-            ? String(p.url)
-            : p.link
-              ? String(p.link)
-              : undefined,
-        image_url: p.image_url
-          ? String(p.image_url)
-          : p.photo_url
-            ? String(p.photo_url)
-            : p.image
-              ? String(p.image)
-              : undefined,
-      };
-    });
-  }, [bundle.posts]);
-
-  const townTabs = useMemo(() => {
-    const seen = new Set<string>();
-    const list: string[] = ["အားလုံး"];
-    for (const item of allGuideAds) {
-      if (item.town && !seen.has(item.town)) {
-        seen.add(item.town);
-        list.push(item.town);
-      }
-    }
-    return list;
-  }, [allGuideAds]);
-
-  const filteredGuideAds = useMemo(() => {
-    if (selectedTown === "အားလုံး") return allGuideAds;
-    return allGuideAds.filter((item) => item.town === selectedTown);
-  }, [allGuideAds, selectedTown]);
 
   const monthGroups = useMemo(() => {
     const map = new Map<string, BreakingNewsItem[]>();
@@ -897,175 +816,28 @@ function Home() {
           ) : null}
         </section>
 
-        {/* 9. Lovable မှ လမ်းညွှန် & ကြော်ငြာ Post များ (မြို့ခွဲ Filter + ၂ ကွက်တွဲ / ၃ ကွက်တွဲ) */}
-        {allGuideAds.length > 0 ? (
-          <section className="space-y-3 pt-1">
-            <div className="flex items-center justify-between px-1">
-              <div className="flex items-center gap-2">
-                <span className="flex size-6 items-center justify-center rounded-full bg-[#0d6efd] text-white shadow-xs">
-                  <Store className="size-3.5" />
-                </span>
-                <h2 className="text-sm font-extrabold tracking-wide text-[#0b3c78]">
-                  လမ်းညွှန် & ကြော်ငြာ Post များ
-                </h2>
-              </div>
-              <Link
-                to="/travel"
-                className="flex items-center gap-0.5 text-xs font-bold text-[#0d6efd] hover:underline"
-              >
-                <span>အားလုံးကြည့်ရန်</span>
-                <ChevronRight className="size-3.5" />
-              </Link>
+        {/* 9. ခရီးသွားလမ်းညွှန် & ကြော်ငြာ Post များ (BREAKING NEWS အပေါ်တွင်) */}
+        <section className="space-y-3 pt-1">
+          <div className="flex items-center justify-between px-1">
+            <div className="flex items-center gap-2">
+              <span className="flex size-6 items-center justify-center rounded-full bg-[#0d6efd] text-white shadow-xs">
+                <Compass className="size-3.5" />
+              </span>
+              <h2 className="text-sm font-extrabold tracking-wide text-[#0b3c78]">
+                ခရီးသွားလမ်းညွှန် & ကြော်ငြာ Post များ
+              </h2>
             </div>
+            <Link
+              to="/travel"
+              className="flex items-center gap-0.5 text-xs font-bold text-[#0d6efd] hover:underline"
+            >
+              <span>အားလုံးကြည့်ရန်</span>
+              <ChevronRight className="size-3.5" />
+            </Link>
+          </div>
 
-            {/* မြို့ခွဲ Filter ခလုတ်တန်း */}
-            {townTabs.length > 1 ? (
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-                {townTabs.map((town) => {
-                  const active = selectedTown === town;
-                  const count =
-                    town === "အားလုံး"
-                      ? allGuideAds.length
-                      : allGuideAds.filter((i) => i.town === town).length;
-                  return (
-                    <button
-                      key={town}
-                      type="button"
-                      onClick={() => {
-                        setSelectedTown(town);
-                        setOpenGuideId(null);
-                      }}
-                      className={`flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
-                        active
-                          ? "bg-[#0d6efd] text-white shadow-xs"
-                          : "bg-white text-[#0b3c78] border border-blue-200/80 hover:bg-blue-50"
-                      }`}
-                    >
-                      <MapPin className="size-3" />
-                      <span>{town}</span>
-                      <span className="opacity-80">({mmNum(String(count))})</span>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : null}
-
-            {/* ၂ ကွက်တွဲ (Phone) / ၃ ကွက်တွဲ (Tablet & PC) */}
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-              {filteredGuideAds.map((item) => {
-                const isSelected = openGuideId === item.id;
-                const isAd = item.category.includes("ကြော်ငြာ");
-                return (
-                  <Fragment key={item.id}>
-                    <button
-                      type="button"
-                      onClick={() => setOpenGuideId((prev) => (prev === item.id ? null : item.id))}
-                      className={`group flex flex-col justify-between rounded-2xl border p-3.5 text-left shadow-sm transition active:scale-[0.98] hover:shadow-md ${
-                        isAd
-                          ? "border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50/70 text-emerald-900"
-                          : "border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50/70 text-blue-950"
-                      } ${isSelected ? "ring-2 ring-[#0d6efd]" : ""}`}
-                    >
-                      <div>
-                        <div className="mb-1.5 flex items-center justify-between gap-1">
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
-                              isAd
-                                ? "bg-emerald-600 text-white"
-                                : "bg-[#0d6efd] text-white"
-                            }`}
-                          >
-                            {item.town}
-                          </span>
-                          <span className="text-[10px] font-bold opacity-75">
-                            {item.category}
-                          </span>
-                        </div>
-                        <p className="line-clamp-3 text-xs sm:text-sm font-extrabold leading-snug">
-                          {item.title}
-                        </p>
-                      </div>
-
-                      <div className="mt-2.5 flex items-center justify-between text-[10px] font-bold opacity-80">
-                        <span>{item.phone ? item.phone : item.town}</span>
-                        <span className="flex items-center gap-0.5">
-                          {isSelected ? "ပိတ်ရန်" : "ကြည့်ရန်"} <ChevronRight className="size-3" />
-                        </span>
-                      </div>
-                    </button>
-
-                    {isSelected ? (
-                      <div className="col-span-2 sm:col-span-3 overflow-hidden rounded-2xl border border-blue-200 bg-white shadow-md">
-                        <div
-                          className={`flex items-center justify-between gap-2 bg-gradient-to-r ${
-                            isAd
-                              ? "from-emerald-600 to-teal-600"
-                              : "from-[#0052d4] to-[#0d6efd]"
-                          } px-4 py-3 text-white`}
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <MapPin className="size-4 shrink-0" />
-                            <h3 className="text-xs sm:text-sm font-extrabold leading-snug">
-                              [{item.town} · {item.category}] {item.title}
-                            </h3>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setOpenGuideId(null)}
-                            aria-label="ပိတ်ရန်"
-                            className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white/20 hover:bg-white/30 transition"
-                          >
-                            <X className="size-4" />
-                          </button>
-                        </div>
-
-                        <div className="space-y-3 p-4">
-                          {item.image_url ? (
-                            <img
-                              src={item.image_url}
-                              alt={item.title}
-                              className="max-h-64 w-full rounded-xl object-cover border border-slate-100"
-                            />
-                          ) : null}
-
-                          {item.content ? (
-                            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800">
-                              {item.content}
-                            </p>
-                          ) : null}
-
-                          <div className="flex flex-wrap gap-2">
-                            {item.phone ? (
-                              <a
-                                href={`tel:${item.phone}`}
-                                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white shadow-xs"
-                              >
-                                <Phone className="size-3.5" />
-                                <span>ဖုန်းခေါ်ရန် ({item.phone})</span>
-                              </a>
-                            ) : null}
-
-                            {item.website_url ? (
-                              <a
-                                href={normalizeExternalUrl(item.website_url)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0d6efd] px-4 py-2 text-xs font-extrabold text-white shadow-xs"
-                              >
-                                <ExternalLink className="size-3.5" />
-                                <span>အသေးစိတ် ဝင်ကြည့်ရန်</span>
-                              </a>
-                            ) : null}
-                          </div>
-                        </div>
-                      </div>
-                    ) : null}
-                  </Fragment>
-                );
-              })}
-            </div>
-          </section>
-        ) : null}
+          <TravelContent />
+        </section>
 
         {/* 10. BREAKING NEWS (နောက်ဆုံး ၂၀ ပုဒ် + လအလိုက် မှတ်တမ်း) */}
         {breakingNews.length > 0 ? (
