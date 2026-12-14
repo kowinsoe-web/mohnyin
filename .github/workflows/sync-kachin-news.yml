@@ -1,0 +1,164 @@
+name: Sync Kachin State Gov News
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync-kachin-news:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+      SUPABASE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - name: Fetch Kachin State Gov News & Insert to Supabase
+        run: |
+          node -e '
+          const https = require("https");
+          const http = require("http");
+
+          if (!process.env.SUPABASE_URL || !process.env.SUPABASE_KEY) {
+            throw new Error("Missing VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_KEY in GitHub Secrets");
+          }
+
+          const baseUrl = process.env.SUPABASE_URL.replace(/\/+$/, "");
+          const apiKey = process.env.SUPABASE_KEY;
+          const isNewPubKey = apiKey.startsWith("sb_publishable_");
+
+          function supabaseHeaders(extra = {}) {
+            const h = {
+              apikey: apiKey,
+              ...extra,
+            };
+            if (!isNewPubKey) {
+              h.Authorization = `Bearer ${apiKey}`;
+            }
+            return h;
+          }
+
+          function fetchHtml(url, depth = 0) {
+            if (depth > 5) return Promise.reject(new Error("Too many redirects"));
+            const client = url.startsWith("https") ? https : http;
+            return new Promise((resolve, reject) => {
+              const req = client.get(url, {
+                rejectUnauthorized: false,
+                headers: {
+                  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+                  "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                  "Accept-Language": "my,en;q=0.9"
+                }
+              }, (res) => {
+                if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+                  return resolve(fetchHtml(new URL(res.headers.location, url).href, depth + 1));
+                }
+                let data = "";
+                res.on("data", (chunk) => data += chunk);
+                res.on("end", () => resolve(data));
+              });
+              req.on("error", reject);
+              req.setTimeout(20000, () => {
+                req.destroy(new Error("Request timeout"));
+              });
+            });
+          }
+
+          function stripTags(html) {
+            return html
+              .replace(/<script[\s\S]*?<\/script>/gi, " ")
+              .replace(/<style[\s\S]*?<\/style>/gi, " ")
+              .replace(/<[^>]*>/g, " ")
+              .replace(/&nbsp;/g, " ")
+              .replace(/&amp;/g, "&")
+              .replace(/&quot;/g, "\"")
+              .replace(/&#039;/g, "\x27")
+              .replace(/&#8211;/g, "-")
+              .replace(/&#8217;/g, "\x27")
+              .replace(/&#8220;|&#8221;/g, "\"")
+              .replace(/\s+/g, " ")
+              .trim();
+          }
+
+          (async () => {
+            const siteOrigin = "https://kachinstate.gov.mm";
+            const html = await fetchHtml(siteOrigin + "/");
+
+            const seen = new Map();
+            const headingLinkRegex = /<h[1-4][^>]*>[\s\S]*?<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?<\/h[1-4]>/gi;
+            let m;
+            while ((m = headingLinkRegex.exec(html)) !== null) {
+              let href = m[1].trim();
+              if (href.startsWith("/")) href = siteOrigin + href;
+              if (!href.startsWith(siteOrigin)) continue;
+              if (/\/(category|tag|author|page|wp-content|wp-admin|feed)\b/i.test(href)) continue;
+              if (href === siteOrigin || href === siteOrigin + "/") continue;
+
+              const title = stripTags(m[2]);
+              if (title && title.length > 12 && !/^(read more|ဆက်လက်ဖတ်ရှုရန်|ပိုမိုဖတ်ရှုရန်)$/i.test(title) && !seen.has(href)) {
+                seen.set(href, title);
+              }
+            }
+
+            if (seen.size === 0) {
+              const anchorRegex = /<a[^>]+href="(https?:\/\/kachinstate\.gov\.mm\/[^"#?]+|\/[^"#?]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+              while ((m = anchorRegex.exec(html)) !== null) {
+                let href = m[1].trim();
+                if (href.startsWith("/")) href = siteOrigin + href;
+                if (/\/(category|tag|author|page|wp-content|wp-admin|feed|about|contact)\b/i.test(href)) continue;
+                if (href === siteOrigin || href === siteOrigin + "/") continue;
+                const title = stripTags(m[2]);
+                if (title && title.length > 15 && !seen.has(href)) {
+                  seen.set(href, title);
+                }
+              }
+            }
+
+            const articles = Array.from(seen.entries()).slice(0, 15).reverse();
+            console.log("Found Kachin State Gov articles:", articles.length);
+
+            for (const [articleUrl, rawTitle] of articles) {
+              const checkRes = await fetch(
+                `${baseUrl}/rest/v1/update_news?website_url=eq.${encodeURIComponent(articleUrl)}&select=id`,
+                { headers: supabaseHeaders() }
+              );
+              const existing = await checkRes.json();
+              if (Array.isArray(existing) && existing.length > 0) continue;
+
+              let content = rawTitle;
+              try {
+                const detailHtml = await fetchHtml(articleUrl);
+                const articleMatch = detailHtml.match(/<(?:article|div[^>]+class="[^"]*(?:entry-content|post-content|td-post-content|single-content)[^"]*")[^>]*>([\s\S]*?)<\/(?:article|div)>/i);
+                const scopeHtml = articleMatch ? articleMatch[1] : detailHtml;
+                const pMatches = [...scopeHtml.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
+                  .map((p) => stripTags(p[1]))
+                  .filter((t) => t.length > 20 && !/^(share|posted on|submitted by|copyright)/i.test(t));
+                if (pMatches.length > 0) {
+                  content = pMatches.join("\n\n");
+                }
+              } catch (e) {
+                console.log("Detail fetch fallback for:", articleUrl);
+              }
+
+              const insertRes = await fetch(`${baseUrl}/rest/v1/update_news`, {
+                method: "POST",
+                headers: supabaseHeaders({
+                  "Content-Type": "application/json",
+                  Prefer: "return=minimal",
+                }),
+                body: JSON.stringify({
+                  title: rawTitle,
+                  title_color: "blue",
+                  content,
+                  website_url: articleUrl,
+                  audio_url: "",
+                  sort_order: 0,
+                  is_visible: true,
+                }),
+              });
+              console.log("Inserted:", rawTitle.slice(0, 40), insertRes.status, await insertRes.text());
+            }
+          })();
+          '
