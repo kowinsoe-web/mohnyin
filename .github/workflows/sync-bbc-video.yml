@@ -1,0 +1,133 @@
+name: Sync BBC Burmese Latest Video
+
+on:
+  schedule:
+    - cron: "*/20 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync-bbc-video:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+      SUPABASE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - name: Fetch BBC Burmese Latest Video & Update Supabase
+        run: |
+          node -e '
+          const https = require("https");
+
+          if (!process.env.SUPABASE_URL || !process.env.SUPABASE_KEY) {
+            throw new Error("Missing VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_KEY");
+          }
+
+          const baseUrl = process.env.SUPABASE_URL.replace(/\/+$/, "");
+          const apiKey = process.env.SUPABASE_KEY;
+          const isNewPubKey = apiKey.startsWith("sb_publishable_");
+
+          function supabaseHeaders(extra = {}) {
+            const h = { apikey: apiKey, ...extra };
+            if (!isNewPubKey) h.Authorization = `Bearer ${apiKey}`;
+            return h;
+          }
+
+          function fetchText(url, depth = 0) {
+            if (depth > 5) return Promise.reject(new Error("Too many redirects"));
+            return new Promise((resolve, reject) => {
+              https.get(url, {
+                headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" }
+              }, (res) => {
+                if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+                  return resolve(fetchText(new URL(res.headers.location, url).href, depth + 1));
+                }
+                let data = "";
+                res.on("data", (chunk) => data += chunk);
+                res.on("end", () => resolve(data));
+              }).on("error", reject);
+            });
+          }
+
+          function decodeXml(str) {
+            return str
+              .replace(/&amp;/g, "&")
+              .replace(/&quot;/g, "\"")
+              .replace(/&apos;/g, "\x27")
+              .replace(/&lt;/g, "<")
+              .replace(/&gt;/g, ">")
+              .trim();
+          }
+
+          (async () => {
+            // 1. Resolve @BBCNewsBurmese channel_id automatically
+            const handleHtml = await fetchText("https://www.youtube.com/@BBCNewsBurmese/videos");
+            const idMatch = handleHtml.match(/"channelId":"(UC[a-zA-Z0-9_-]{22})"/);
+            if (!idMatch) {
+              throw new Error("Could not find BBC News Burmese channelId");
+            }
+            const channelId = idMatch[1];
+
+            // 2. Fetch official YouTube RSS feed for the channel
+            const rssXml = await fetchText(`https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`);
+            const firstEntry = rssXml.match(/<entry>([\s\S]*?)<\/entry>/i);
+            if (!firstEntry) {
+              throw new Error("No video entry found in RSS feed");
+            }
+
+            const entryXml = firstEntry[1];
+            const vidMatch = entryXml.match(/<yt:videoId>([^<]+)<\/yt:videoId>/i);
+            const titleMatch = entryXml.match(/<title>([\s\S]*?)<\/title>/i);
+            const descMatch = entryXml.match(/<media:description>([\s\S]*?)<\/media:description>/i);
+
+            if (!vidMatch || !titleMatch) {
+              throw new Error("Missing videoId or title in RSS entry");
+            }
+
+            const videoId = vidMatch[1].trim();
+            const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
+            const title = decodeXml(titleMatch[1]);
+            const content = descMatch ? decodeXml(descMatch[1]).slice(0, 600) : title;
+
+            console.log("Latest BBC Video:", videoId, title);
+
+            // 3. Check if this exact latest video is already saved
+            const checkRes = await fetch(
+              `${baseUrl}/rest/v1/update_news?title_color=eq.bbc&select=id,website_url`,
+              { headers: supabaseHeaders() }
+            );
+            const existing = await checkRes.json();
+
+            if (Array.isArray(existing) && existing.length > 0 && existing[0].website_url === videoUrl) {
+              console.log("Latest BBC video already up-to-date:", videoId);
+              return;
+            }
+
+            // 4. Remove older BBC entries so ONLY the single latest video remains
+            await fetch(`${baseUrl}/rest/v1/update_news?title_color=eq.bbc`, {
+              method: "DELETE",
+              headers: supabaseHeaders(),
+            });
+
+            // 5. Insert the single latest video
+            const insertRes = await fetch(`${baseUrl}/rest/v1/update_news`, {
+              method: "POST",
+              headers: supabaseHeaders({
+                "Content-Type": "application/json",
+                Prefer: "return=minimal",
+              }),
+              body: JSON.stringify({
+                title,
+                title_color: "bbc",
+                content,
+                website_url: videoUrl,
+                audio_url: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+                sort_order: 0,
+                is_visible: true,
+              }),
+            });
+
+            console.log("Updated BBC latest video:", insertRes.status, await insertRes.text());
+          })();
+          '
