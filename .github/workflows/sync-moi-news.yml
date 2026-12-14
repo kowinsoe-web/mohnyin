@@ -87,35 +87,36 @@ jobs:
             const listUrl = "https://www.moi.gov.mm/iprd/taxonomy/term/8";
             const html = await fetchHtml(listUrl);
 
-            // Narrow down to main content area so sidebar/trending links outside main list are ignored
-            const mainMatch = html.match(/<(?:main|div[^>]+class="[^"]*(?:view-content|region-content|main-content)[^"]*")[^>]*>[\s\S]*$/i);
-            const contentArea = mainMatch ? mainMatch[0] : html;
+            // Narrow down to main view-content so sidebar popular news are excluded
+            const viewMatch = html.match(/<div[^>]+class="[^"]*view-content[^"]*"[^>]*>[\s\S]*$/i);
+            const contentArea = viewMatch ? viewMatch[0] : html;
 
-            const articleUrls = [];
-            const seen = new Set();
-
-            // Match all /iprd/news/<id> links directly
-            const newsRegex = /href="((?:https?:\/\/www\.moi\.gov\.mm)?\/iprd\/news\/\d+)"/gi;
+            const idMap = new Map();
+            const newsRegex = /href="((?:https?:\/\/www\.moi\.gov\.mm)?\/iprd\/news\/(\d+))"/gi;
             let m;
             while ((m = newsRegex.exec(contentArea)) !== null) {
-              let href = m[1].trim();
-              if (href.startsWith("/")) href = siteOrigin + href;
-              if (!seen.has(href)) {
-                seen.add(href);
-                articleUrls.push(href);
-              }
+              const idNum = parseInt(m[2], 10);
+              const href = `${siteOrigin}/iprd/news/${idNum}`;
+              idMap.set(idNum, href);
             }
 
-            const articles = articleUrls.slice(0, 15).reverse();
-            console.log("Found MOI /iprd/news/ URLs:", articles.length, articles.slice(-3));
+            // Sort by numeric news ID ascending so highest (newest) IDs are inserted last & appear on top
+            const sortedArticles = Array.from(idMap.entries())
+              .sort((a, b) => a[0] - b[0])
+              .slice(-15)
+              .map((entry) => entry[1]);
 
-            for (const articleUrl of articles) {
+            console.log("Found MOI news URLs:", sortedArticles.length, sortedArticles);
+
+            for (const articleUrl of sortedArticles) {
               const checkRes = await fetch(
-                `${baseUrl}/rest/v1/update_news?website_url=eq.${encodeURIComponent(articleUrl)}&select=id`,
+                `${baseUrl}/rest/v1/update_news?website_url=eq.${encodeURIComponent(articleUrl)}&select=id,is_visible`,
                 { headers: supabaseHeaders() }
               );
               const existing = await checkRes.json();
-              if (Array.isArray(existing) && existing.length > 0) continue;
+              if (Array.isArray(existing) && existing.length > 0) {
+                continue;
+              }
 
               const detailHtml = await fetchHtml(articleUrl);
 
