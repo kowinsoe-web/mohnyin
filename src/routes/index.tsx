@@ -34,6 +34,8 @@ import {
   Facebook,
   Archive,
   Compass,
+  Play,
+  Youtube,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -64,7 +66,7 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "မိုးညှင်း-မြစ်ကြီးနား-မိုးညှင်းရထားခရီးစဥ် အချိန်ဇယား၊ လက်မှတ်ခ၊ DEMU နှင့် အဝေးပြေး ယာဉ်လိုင်းအချိန်ဇယား။",
+          "မိုးညှင်း-မြစ်ကြီးနား-မိုးညှင်းရထားခရီးစဥ် အချိန်ဇယား၊ လက်မှတ်ခ၊ DEMU နှင့် အဝေးပြေး ယာ်လိုင်းအချိန်ဇယား။",
       },
       { property: "og:title", content: "မိုးညှင်း-မြစ်ကြီးနား-မိုးညှင်းရထားခရီးစဥ် | အချိန်ဇယားနှင့် လက်မှတ်ခ" },
       { property: "og:type", content: "website" },
@@ -160,6 +162,12 @@ function normalizeExternalUrl(raw: string): string {
   if (!trimmed) return "";
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
   return `https://${trimmed}`;
+}
+
+function extractYouTubeId(url: string): string {
+  if (!url) return "";
+  const m = url.match(/(?:v=|\/embed\/|youtu\.be\/|\/shorts\/)([a-zA-Z0-9_-]{11})/);
+  return m ? m[1] : "";
 }
 
 function isValidMyanmarPhone(raw: string): boolean {
@@ -409,6 +417,7 @@ function Home() {
   const [selectedMonth, setSelectedMonth] = useState<string>("latest");
   const [showGuideFbEmbed, setShowGuideFbEmbed] = useState(false);
   const [showFbEmbed, setShowFbEmbed] = useState(false);
+  const [playingBbcVideoId, setPlayingBbcVideoId] = useState<string | null>(null);
 
   const loadTravelPosts = useCallback(async () => {
     const candidateTables = [
@@ -570,9 +579,22 @@ function Home() {
     return effectiveTravelPosts.filter((p) => p.town === selectedTown);
   }, [effectiveTravelPosts, selectedTown]);
 
+  // BBC video is separated from text BREAKING NEWS cards
+  const latestBbcVideo = useMemo(() => {
+    return breakingNews.find((item) => item.title_color === "bbc") ?? null;
+  }, [breakingNews]);
+
+  const bbcYouTubeId = useMemo(() => {
+    return latestBbcVideo ? extractYouTubeId(latestBbcVideo.website_url) : "";
+  }, [latestBbcVideo]);
+
+  const regularBreakingNews = useMemo(() => {
+    return breakingNews.filter((item) => item.title_color !== "bbc");
+  }, [breakingNews]);
+
   const monthGroups = useMemo(() => {
     const map = new Map<string, BreakingNewsItem[]>();
-    for (const item of breakingNews) {
+    for (const item of regularBreakingNews) {
       const key = getMonthKey(item.created_at);
       const list = map.get(key) ?? [];
       list.push(item);
@@ -583,15 +605,15 @@ function Home() {
       label: formatMonthLabel(key),
       items,
     }));
-  }, [breakingNews]);
+  }, [regularBreakingNews]);
 
   const displayedNews = useMemo(() => {
     if (selectedMonth === "latest") {
-      return breakingNews.slice(0, LATEST_NEWS_LIMIT);
+      return regularBreakingNews.slice(0, LATEST_NEWS_LIMIT);
     }
     const found = monthGroups.find((g) => g.key === selectedMonth);
-    return found ? found.items : breakingNews.slice(0, LATEST_NEWS_LIMIT);
-  }, [breakingNews, selectedMonth, monthGroups]);
+    return found ? found.items : regularBreakingNews.slice(0, LATEST_NEWS_LIMIT);
+  }, [regularBreakingNews, selectedMonth, monthGroups]);
 
   const filteredItems = searchQuery.trim()
     ? FREQUENT_ITEMS.filter((i) => i.label.toLowerCase().includes(searchQuery.trim().toLowerCase()))
@@ -1082,7 +1104,7 @@ function Home() {
         ) : null}
 
         {/* 10. BREAKING NEWS (နောက်ဆုံး ၂၀ ပုဒ် + လအလိုက် မှတ်တမ်း) */}
-        {breakingNews.length > 0 ? (
+        {regularBreakingNews.length > 0 ? (
           <section className="space-y-3 pt-2">
             <div className="flex items-center justify-between px-1">
               <div className="flex items-center gap-2">
@@ -1115,7 +1137,7 @@ function Home() {
                     : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50"
                 }`}
               >
-                နောက်ဆုံး {mmNum(String(Math.min(breakingNews.length, LATEST_NEWS_LIMIT)))} ပုဒ်
+                နောက်ဆုံး {mmNum(String(Math.min(regularBreakingNews.length, LATEST_NEWS_LIMIT)))} ပုဒ်
               </button>
 
               {monthGroups.map((group) => {
@@ -1253,6 +1275,92 @@ function Home() {
                   </Fragment>
                 );
               })}
+            </div>
+          </section>
+        ) : null}
+
+        {/* 11. BBC News မြန်မာ (နောက်ဆုံးရ ဗီဒီယို ၁ ပုဒ်တည်း သီးသန့်ပြသခြင်း) */}
+        {latestBbcVideo ? (
+          <section className="overflow-hidden rounded-2xl border border-red-200/90 bg-white shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-red-50 via-rose-50/70 to-white px-4 py-3 border-b border-red-100">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#bb1919] text-white shadow-xs">
+                  <Youtube className="size-5" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-sm sm:text-base font-extrabold text-[#991b1b] leading-tight">
+                    BBC News မြန်မာ
+                  </h2>
+                  <p className="text-[11px] font-semibold text-red-700/80">
+                    နောက်ဆုံးရ ရုပ်သံသတင်း (၁) ပုဒ်
+                  </p>
+                </div>
+              </div>
+
+              <a
+                href={normalizeExternalUrl(latestBbcVideo.website_url)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1 rounded-full bg-[#bb1919] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:opacity-95"
+              >
+                <span>YouTube တွင်ကြည့်ရန်</span>
+                <ExternalLink className="size-3.5" />
+              </a>
+            </div>
+
+            <div className="p-3.5 space-y-3">
+              {bbcYouTubeId && playingBbcVideoId === bbcYouTubeId ? (
+                <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black shadow-inner">
+                  <iframe
+                    title={latestBbcVideo.title}
+                    src={`https://www.youtube.com/embed/${bbcYouTubeId}?autoplay=1&rel=0`}
+                    className="h-full w-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowFullScreen
+                  />
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (bbcYouTubeId) {
+                      setPlayingBbcVideoId(bbcYouTubeId);
+                    } else {
+                      const target = normalizeExternalUrl(latestBbcVideo.website_url);
+                      if (target) window.open(target, "_blank", "noopener,noreferrer");
+                    }
+                  }}
+                  className="group relative block aspect-video w-full overflow-hidden rounded-xl bg-slate-900 shadow-xs focus:outline-none"
+                >
+                  <img
+                    src={
+                      latestBbcVideo.audio_url?.trim() ||
+                      (bbcYouTubeId ? `https://i.ytimg.com/vi/${bbcYouTubeId}/hqdefault.jpg` : "")
+                    }
+                    alt={latestBbcVideo.title}
+                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105 group-hover:opacity-90"
+                  />
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/25 transition group-hover:bg-black/35">
+                    <div className="flex size-14 items-center justify-center rounded-full bg-[#ff0000] text-white shadow-lg transition group-hover:scale-110">
+                      <Play className="ml-0.5 size-7 fill-white" />
+                    </div>
+                  </div>
+                  <span className="absolute bottom-2.5 right-2.5 rounded-md bg-black/75 px-2 py-0.5 text-[11px] font-bold text-white">
+                    နှိပ်၍ ဖွင့်ကြည့်ရန်
+                  </span>
+                </button>
+              )}
+
+              <div>
+                <h3 className="text-sm sm:text-base font-extrabold leading-snug text-slate-900">
+                  {latestBbcVideo.title}
+                </h3>
+                {latestBbcVideo.created_at ? (
+                  <p className="mt-1 text-[11px] font-semibold text-slate-500">
+                    {formatShortMmDate(latestBbcVideo.created_at)}
+                  </p>
+                ) : null}
+              </div>
             </div>
           </section>
         ) : null}
