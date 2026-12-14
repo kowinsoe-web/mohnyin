@@ -78,6 +78,11 @@ export const Route = createFileRoute("/")({
 });
 
 const FB_PAGE_URL = "https://www.facebook.com/DistrictGuideApp";
+const LATEST_FB_POST_PAGE_URL = "https://www.facebook.com/profile.php?id=61578909734862";
+const LATEST_FB_POST_PLUGIN_SRC = `https://www.facebook.com/plugins/page.php?href=${encodeURIComponent(
+  LATEST_FB_POST_PAGE_URL
+)}&tabs=timeline&width=500&height=380&small_header=true&adapt_container_width=true&hide_cover=true&show_facepile=false`;
+
 const LATEST_NEWS_LIMIT = 20;
 
 type BreakingNewsItem = {
@@ -719,7 +724,63 @@ function Home() {
           </a>
         </div>
 
-        {/* 8. BREAKING NEWS (နောက်ဆုံး ၂၀ ပုဒ် + လအလိုက် မှတ်တမ်း) */}
+        {/* 8. Facebook Page ၏ နောက်ဆုံး Post (၁) ခုတည်း (BREAKING NEWS အပေါ်တွင်) */}
+        <section className="space-y-2 pt-1">
+          <div className="flex items-center justify-between px-1">
+            <div className="flex items-center gap-2">
+              <span className="flex size-6 items-center justify-center rounded-full bg-[#1877f2] text-white shadow-xs">
+                <Facebook className="size-3.5" />
+              </span>
+              <h2 className="text-sm font-extrabold text-[#0b3c78]">
+                Facebook နောက်ဆုံးပို့စ်
+              </h2>
+            </div>
+            <a
+              href={LATEST_FB_POST_PAGE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1 text-xs font-bold text-[#1877f2] hover:underline"
+            >
+              <span>Page ကြည့်ရန်</span>
+              <ExternalLink className="size-3" />
+            </a>
+          </div>
+
+          <div className="overflow-hidden rounded-2xl border border-blue-200/80 bg-white shadow-sm">
+            {hydrated && online ? (
+              <div className="flex justify-center bg-white">
+                <iframe
+                  title="Facebook Page Latest Post"
+                  src={LATEST_FB_POST_PLUGIN_SRC}
+                  width="500"
+                  height="380"
+                  className="w-full max-w-[500px] border-0"
+                  scrolling="no"
+                  frameBorder="0"
+                  allowFullScreen
+                  allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+                />
+              </div>
+            ) : (
+              <div className="space-y-2.5 p-4 text-center">
+                <p className="text-xs font-medium text-slate-600">
+                  အင်တာနက် ချိတ်ဆက်ထားချိန်တွင် နောက်ဆုံးတင်ထားသည့် Facebook ပို့စ်ကို တိုက်ရိုက် ဖတ်ရှုနိုင်ပါသည်။
+                </p>
+                <a
+                  href={LATEST_FB_POST_PAGE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#1877f2] px-4 py-1.5 text-xs font-bold text-white shadow-xs"
+                >
+                  <Facebook className="size-3.5" />
+                  <span>Facebook တွင် ဖွင့်ကြည့်ရန်</span>
+                </a>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* 9. BREAKING NEWS (နောက်ဆုံး ၂၀ ပုဒ် + လအလိုက် မှတ်တမ်း) */}
         {breakingNews.length > 0 ? (
           <section className="space-y-3 pt-2">
             <div className="flex items-center justify-between px-1">
@@ -819,85 +880,4 @@ function Home() {
                           <div className="flex items-center gap-2 min-w-0">
                             <Flame className="size-4 shrink-0" />
                             <h3 className="text-xs sm:text-sm font-extrabold leading-snug">
-                              {news.title}
-                            </h3>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setOpenNewsId(null)}
-                            aria-label="ပိတ်ရန်"
-                            className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white/20 hover:bg-white/30 transition"
-                          >
-                            <X className="size-4" />
-                          </button>
-                        </div>
-
-                        <div className="space-y-3 p-4">
-                          {news.audio_url?.trim() ? (
-                            <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                              <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#0b3c78]">
-                                <Volume2 className="size-4" /> အသံဖိုင် နားဆင်ရန်
-                              </p>
-                              <audio
-                                controls
-                                preload="none"
-                                src={news.audio_url}
-                                className="w-full"
-                              />
-                            </div>
-                          ) : null}
-
-                          {news.content?.trim() ? (
-                            <div className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800">
-                              {news.content}
-                            </div>
-                          ) : null}
-
-                          {news.website_url?.trim() ? (
-                            <Button
-                              type="button"
-                              onClick={() => {
-                                const target = normalizeExternalUrl(news.website_url);
-                                if (target) window.open(target, "_blank", "noopener,noreferrer");
-                              }}
-                              className="h-10 w-full gap-2 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 text-xs sm:text-sm font-extrabold text-white"
-                            >
-                              <ExternalLink className="size-4" /> Website / လင့်ခ်သို့ ဝင်ရောက်ကြည့်ရှုရန်
-                            </Button>
-                          ) : null}
-
-                          <div className="grid grid-cols-2 gap-2 pt-1">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              className="text-xs font-bold"
-                              onClick={() => void handleCopyNews(news)}
-                            >
-                              <Copy className="mr-1.5 size-3.5" /> Copy ကူးမည်
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              className="text-xs font-bold"
-                              onClick={() => void handleShareNews(news)}
-                            >
-                              <Share2 className="mr-1.5 size-3.5" /> မျှဝေမည်
-                            </Button>
-                          </div>
-                        </div>
-                      </div>
-                    ) : null}
-                  </Fragment>
-                );
-              })}
-            </div>
-          </section>
-        ) : null}
-      </main>
-
-      <MarqueeBar items={bundle.marquees} position="bottom" />
-    </div>
-  );
-}
+                              {news.
