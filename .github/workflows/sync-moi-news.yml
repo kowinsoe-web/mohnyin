@@ -87,21 +87,40 @@ jobs:
             const listUrl = "https://www.moi.gov.mm/iprd/taxonomy/term/8";
             const html = await fetchHtml(listUrl);
 
-            const nodeUrls = [];
+            const articleUrls = [];
             const seen = new Set();
-            const nodeRegex = /href="((?:https?:\/\/www\.moi\.gov\.mm)?\/iprd\/node\/\d+)"/gi;
+
+            // 1. Capture every "Read more" link inside the Kachin taxonomy listing
+            const readMoreRegex = /<a[^>]+href="([^"#?]+)"[^>]*>\s*(?:Read more|ဆက်လက်ဖတ်ရှုရန်)\s*<\/a>/gi;
             let m;
-            while ((m = nodeRegex.exec(html)) !== null) {
+            while ((m = readMoreRegex.exec(html)) !== null) {
               let href = m[1].trim();
               if (href.startsWith("/")) href = siteOrigin + href;
+              if (!href.startsWith(siteOrigin)) continue;
               if (!seen.has(href)) {
                 seen.add(href);
-                nodeUrls.push(href);
+                articleUrls.push(href);
               }
             }
 
-            const articles = nodeUrls.slice(0, 15).reverse();
-            console.log("Found MOI node URLs:", articles.length);
+            // 2. Fallback: any /iprd/<slug> link that is not taxonomy/home/user/search
+            if (articleUrls.length === 0) {
+              const fallbackRegex = /<a[^>]+href="(\/iprd\/[^"#?]+|https?:\/\/www\.moi\.gov\.mm\/iprd\/[^"#?]+)"[^>]*>/gi;
+              while ((m = fallbackRegex.exec(html)) !== null) {
+                let href = m[1].trim();
+                if (href.startsWith("/")) href = siteOrigin + href;
+                const clean = href.replace(/\/+$/, "");
+                if (clean === "https://www.moi.gov.mm/iprd") continue;
+                if (/\/(taxonomy|tag|user|search|node\/add|page|rss|feed)\b/i.test(clean)) continue;
+                if (!seen.has(href)) {
+                  seen.add(href);
+                  articleUrls.push(href);
+                }
+              }
+            }
+
+            const articles = articleUrls.slice(0, 15).reverse();
+            console.log("Found MOI article URLs:", articles.length);
 
             for (const articleUrl of articles) {
               const checkRes = await fetch(
@@ -133,7 +152,7 @@ jobs:
               if (!rawTitle && pMatches.length > 0) {
                 rawTitle = pMatches[0].slice(0, 90) + "...";
               }
-              if (!rawTitle) continue;
+              if (!rawTitle || /^(မူလစာမျက်နှာ|home)$/i.test(rawTitle)) continue;
 
               const insertRes = await fetch(`${baseUrl}/rest/v1/update_news`, {
                 method: "POST",
