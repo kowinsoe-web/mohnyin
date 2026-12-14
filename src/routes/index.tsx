@@ -723,28 +723,23 @@ function Home() {
           </a>
         </div>
 
-        {/* 8. Facebook Page နောက်ဆုံးပို့စ် (BREAKING NEWS အပေါ်တွင်) */}
-        <section className="overflow-hidden rounded-2xl border border-blue-200/90 bg-white shadow-sm">
-          <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-[#eef6ff] to-[#f5f9ff] px-4 py-3 border-b border-blue-100">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#1877f2] text-white shadow-xs">
-                <Facebook className="size-4" />
+        {/* 8. လျှပ်စစ်မီးသတင်း Card (BREAKING NEWS အပေါ်တွင်) */}
+        <section className="overflow-hidden rounded-2xl border border-amber-200/90 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 bg-gradient-to-r from-amber-50 via-yellow-50/70 to-orange-50/60 px-4 py-3 border-b border-amber-100">
+            <div className="flex items-center gap-2.5">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-xs">
+                <Zap className="size-5" />
               </div>
-              <div className="min-w-0">
-                <h2 className="text-xs sm:text-sm font-extrabold text-[#0b3c78] truncate">
-                  Facebook Page နောက်ဆုံးပို့စ်
-                </h2>
-                <p className="text-[11px] text-slate-500 truncate">
-                  ID: 61578909734862 · နောက်ဆုံးတင်ထားသည့် ပို့စ်
-                </p>
-              </div>
+              <h2 className="text-sm sm:text-base font-extrabold text-amber-900">
+                လျှပ်စစ်မီးသတင်း
+              </h2>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setShowFbEmbed((v) => !v)}
-                className="rounded-full border border-blue-200 bg-white px-2.5 py-1 text-[11px] font-bold text-[#0b3c78] hover:bg-blue-50 transition"
+                className="rounded-full border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-50 transition"
               >
                 {showFbEmbed ? "ပိတ်ရန်" : "ဒီမှာဖွင့်ကြည့်ရန်"}
               </button>
@@ -752,10 +747,10 @@ function Home() {
                 href={LATEST_FB_POST_PAGE_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-1 rounded-full bg-[#1877f2] px-3 py-1 text-[11px] font-bold text-white shadow-xs hover:opacity-95"
+                className="flex items-center gap-1 rounded-full bg-[#1877f2] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:opacity-95"
               >
                 <span>ကြည့်ရန်</span>
-                <ExternalLink className="size-3" />
+                <ExternalLink className="size-3.5" />
               </a>
             </div>
           </div>
@@ -765,7 +760,7 @@ function Home() {
               {hydrated && online ? (
                 <div className="flex justify-center overflow-hidden rounded-xl bg-white">
                   <iframe
-                    title="Facebook Page Latest Post"
+                    title="လျှပ်စစ်မီးသတင်း Facebook Page"
                     src={LATEST_FB_POST_PLUGIN_SRC}
                     width="500"
                     height="380"
@@ -787,182 +782,3 @@ function Home() {
 
         {/* 9. BREAKING NEWS (နောက်ဆုံး ၂၀ ပုဒ် + လအလိုက် မှတ်တမ်း) */}
         {breakingNews.length > 0 ? (
-          <section className="space-y-3 pt-2">
-            <div className="flex items-center justify-between px-1">
-              <div className="flex items-center gap-2">
-                <span className="flex size-6 items-center justify-center rounded-full bg-red-600 text-white shadow-xs">
-                  <Flame className="size-3.5" />
-                </span>
-                <h2 className="text-sm font-extrabold tracking-wide text-red-700">
-                  BREAKING NEWS
-                </h2>
-              </div>
-              <Link
-                to="/update-news"
-                className="flex items-center gap-0.5 text-xs font-bold text-[#0d6efd] hover:underline"
-              >
-                <span>အားလုံးကြည့်ရန်</span>
-                <ChevronRight className="size-3.5" />
-              </Link>
-            </div>
-
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedMonth("latest");
-                  setOpenNewsId(null);
-                }}
-                className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
-                  selectedMonth === "latest"
-                    ? "bg-red-600 text-white shadow-xs"
-                    : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50"
-                }`}
-              >
-                နောက်ဆုံး {mmNum(String(Math.min(breakingNews.length, LATEST_NEWS_LIMIT)))} ပုဒ်
-              </button>
-
-              {monthGroups.map((group) => {
-                const active = selectedMonth === group.key;
-                return (
-                  <button
-                    key={group.key}
-                    type="button"
-                    onClick={() => {
-                      setSelectedMonth(group.key);
-                      setOpenNewsId(null);
-                    }}
-                    className={`flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold transition ${
-                      active
-                        ? "bg-[#0d6efd] text-white shadow-xs"
-                        : "bg-white text-[#0b3c78] border border-blue-200/80 hover:bg-blue-50"
-                    }`}
-                  >
-                    <Archive className="size-3" />
-                    <span>{group.label}</span>
-                    <span className="opacity-80">({mmNum(String(group.items.length))})</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-              {displayedNews.map((news, idx) => {
-                const isSelected = openNewsId === news.id;
-                const styleObj =
-                  HEADLINE_CARD_STYLES[news.title_color] ??
-                  HEADLINE_CARD_STYLES[fallbackKeys[idx % fallbackKeys.length]];
-                const dateLabel = formatShortMmDate(news.created_at);
-                return (
-                  <Fragment key={news.id}>
-                    <button
-                      type="button"
-                      onClick={() => handleBreakingCardClick(news)}
-                      className={`group flex flex-col justify-between rounded-2xl border p-3.5 text-left shadow-sm transition active:scale-[0.98] hover:shadow-md ${
-                        styleObj.card
-                      } ${isSelected ? styleObj.ring : ""}`}
-                    >
-                      <p className="line-clamp-3 text-xs sm:text-sm font-extrabold leading-snug">
-                        {news.title}
-                      </p>
-                      <div className="mt-2.5 flex items-center justify-between text-[10px] font-bold opacity-75">
-                        <span>
-                          #{mmNum(String(idx + 1))}
-                          {dateLabel ? ` · ${dateLabel}` : ""}
-                        </span>
-                        <span className="flex items-center gap-0.5">
-                          {isSelected ? "ပိတ်ရန်" : "ဖတ်ရန်"} <ChevronRight className="size-3" />
-                        </span>
-                      </div>
-                    </button>
-
-                    {isSelected ? (
-                      <div className="col-span-2 sm:col-span-3 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-md">
-                        <div
-                          className={`flex items-center justify-between gap-2 bg-gradient-to-r ${styleObj.header} px-4 py-3 text-white`}
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <Flame className="size-4 shrink-0" />
-                            <h3 className="text-xs sm:text-sm font-extrabold leading-snug">
-                              {news.title}
-                            </h3>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setOpenNewsId(null)}
-                            aria-label="ပိတ်ရန်"
-                            className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white/20 hover:bg-white/30 transition"
-                          >
-                            <X className="size-4" />
-                          </button>
-                        </div>
-
-                        <div className="space-y-3 p-4">
-                          {news.audio_url?.trim() ? (
-                            <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                              <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#0b3c78]">
-                                <Volume2 className="size-4" /> အသံဖိုင် နားဆင်ရန်
-                              </p>
-                              <audio
-                                controls
-                                preload="none"
-                                src={news.audio_url}
-                                className="w-full"
-                              />
-                            </div>
-                          ) : null}
-
-                          {news.content?.trim() ? (
-                            <div className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800">
-                              {news.content}
-                            </div>
-                          ) : null}
-
-                          {news.website_url?.trim() ? (
-                            <Button
-                              type="button"
-                              onClick={() => {
-                                const target = normalizeExternalUrl(news.website_url);
-                                if (target) window.open(target, "_blank", "noopener,noreferrer");
-                              }}
-                              className="h-10 w-full gap-2 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 text-xs sm:text-sm font-extrabold text-white"
-                            >
-                              <ExternalLink className="size-4" /> Website / လင့်ခ်သို့ ဝင်ရောက်ကြည့်ရှုရန်
-                            </Button>
-                          ) : null}
-
-                          <div className="grid grid-cols-2 gap-2 pt-1">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              className="text-xs font-bold"
-                              onClick={() => void handleCopyNews(news)}
-                            >
-                              <Copy className="mr-1.5 size-3.5" /> Copy ကူးမည်
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              className="text-xs font-bold"
-                              onClick={() => void handleShareNews(news)}
-                            >
-                              <Share2 className="mr-1.5 size-3.5" /> မျှဝေမည်
-                            </Button>
-                          </div>
-                        </div>
-                      </div>
-                    ) : null}
-                  </Fragment>
-                );
-              })}
-            </div>
-          </section>
-        ) : null}
-      </main>
-
-      <MarqueeBar items={bundle.marquees} position="bottom" />
-    </div>
-  );
-}
