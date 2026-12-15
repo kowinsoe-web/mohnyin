@@ -35,7 +35,6 @@ import {
   Archive,
   Compass,
   Play,
-  Youtube,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -66,7 +65,7 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "မိုးညှင်း-မြစ်ကြီးနား-မိုးညှင်းရထားခရီးစဥ် အချိန်ဇယား၊ လက်မှတ်ခ၊ DEMU နှင့် အဝေးပြေး ယာ်လိုင်းအချိန်ဇယား။",
+          "မိုးညှင်း-မြစ်ကြီးနား-မိုးညှင်းရထားခရီးစဥ် အချိန်ဇယား၊ လက်မှတ်ခ၊ DEMU နှင့် အဝေးပြေး ယာဉ်လိုင်းအချိန်ဇယား။",
       },
       { property: "og:title", content: "မိုးညှင်း-မြစ်ကြီးနား-မိုးညှင်းရထားခရီးစဥ် | အချိန်ဇယားနှင့် လက်မှတ်ခ" },
       { property: "og:type", content: "website" },
@@ -1279,36 +1278,10 @@ function Home() {
           </section>
         ) : null}
 
-        {/* 11. BBC News မြန်မာ (နောက်ဆုံးရ ဗီဒီယို ၁ ပုဒ်တည်း သီးသန့်ပြသခြင်း) */}
+        {/* 11. BBC News မြန်မာ (Header မပါဘဲ ကျစ်ကျစ်လျစ်လျစ် ပြသခြင်း) */}
         {latestBbcVideo ? (
           <section className="overflow-hidden rounded-2xl border border-red-200/90 bg-white shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-red-50 via-rose-50/70 to-white px-4 py-3 border-b border-red-100">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#bb1919] text-white shadow-xs">
-                  <Youtube className="size-5" />
-                </div>
-                <div className="min-w-0">
-                  <h2 className="text-sm sm:text-base font-extrabold text-[#991b1b] leading-tight">
-                    BBC News မြန်မာ
-                  </h2>
-                  <p className="text-[11px] font-semibold text-red-700/80">
-                    နောက်ဆုံးရ ရုပ်သံသတင်း (၁) ပုဒ်
-                  </p>
-                </div>
-              </div>
-
-              <a
-                href={normalizeExternalUrl(latestBbcVideo.website_url)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-1 rounded-full bg-[#bb1919] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:opacity-95"
-              >
-                <span>YouTube တွင်ကြည့်ရန်</span>
-                <ExternalLink className="size-3.5" />
-              </a>
-            </div>
-
-            <div className="p-3.5 space-y-3">
+            <div className="p-3 space-y-2.5">
               {bbcYouTubeId && playingBbcVideoId === bbcYouTubeId ? (
                 <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black shadow-inner">
                   <iframe
@@ -1345,21 +1318,36 @@ function Home() {
                       <Play className="ml-0.5 size-7 fill-white" />
                     </div>
                   </div>
+                  <span className="absolute top-2.5 left-2.5 rounded-md bg-[#bb1919]/90 px-2 py-0.5 text-[11px] font-extrabold text-white">
+                    BBC News မြန်မာ
+                  </span>
                   <span className="absolute bottom-2.5 right-2.5 rounded-md bg-black/75 px-2 py-0.5 text-[11px] font-bold text-white">
                     နှိပ်၍ ဖွင့်ကြည့်ရန်
                   </span>
                 </button>
               )}
 
-              <div>
-                <h3 className="text-sm sm:text-base font-extrabold leading-snug text-slate-900">
-                  {latestBbcVideo.title}
-                </h3>
-                {latestBbcVideo.created_at ? (
-                  <p className="mt-1 text-[11px] font-semibold text-slate-500">
-                    {formatShortMmDate(latestBbcVideo.created_at)}
-                  </p>
-                ) : null}
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-extrabold leading-snug text-slate-900">
+                    {latestBbcVideo.title}
+                  </h3>
+                  {latestBbcVideo.created_at ? (
+                    <p className="mt-1 text-[11px] font-semibold text-slate-500">
+                      {formatShortMmDate(latestBbcVideo.created_at)}
+                    </p>
+                  ) : null}
+                </div>
+                <a
+                  href={normalizeExternalUrl(latestBbcVideo.website_url)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="YouTube တွင်ကြည့်ရန်"
+                  className="flex shrink-0 items-center gap-1 rounded-full bg-[#bb1919] px-3 py-1.5 text-[11px] font-bold text-white shadow-xs hover:opacity-95"
+                >
+                  <span>YouTube</span>
+                  <ExternalLink className="size-3" />
+                </a>
               </div>
             </div>
           </section>
