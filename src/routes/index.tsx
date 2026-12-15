@@ -581,7 +581,7 @@ function Home() {
     return effectiveTravelPosts.filter((p) => p.town === selectedTown);
   }, [effectiveTravelPosts, selectedTown]);
 
-  // BBC, Myitkyina News Journal, Voice Of Myanmar, and TBH Labs videos are separated from text BREAKING NEWS cards
+  // BBC, Myitkyina News Journal, Voice Of Myanmar, TBH Labs, and TikTok posts are separated from text BREAKING NEWS cards
   const latestBbcVideo = useMemo(() => {
     return breakingNews.find((item) => item.title_color === "bbc") ?? null;
   }, [breakingNews]);
@@ -596,6 +596,10 @@ function Home() {
 
   const latestTbhVideo = useMemo(() => {
     return breakingNews.find((item) => item.title_color === "tbh") ?? null;
+  }, [breakingNews]);
+
+  const latestTiktokPost = useMemo(() => {
+    return breakingNews.find((item) => item.title_color === "tiktok") ?? null;
   }, [breakingNews]);
 
   const bbcYouTubeId = useMemo(() => {
@@ -620,7 +624,8 @@ function Home() {
         item.title_color !== "bbc" &&
         item.title_color !== "mnj" &&
         item.title_color !== "vom" &&
-        item.title_color !== "tbh"
+        item.title_color !== "tbh" &&
+        item.title_color !== "tiktok"
     );
   }, [breakingNews]);
 
@@ -1604,6 +1609,71 @@ function Home() {
                   className="flex shrink-0 items-center gap-1 rounded-full bg-purple-700 px-3 py-1.5 text-[11px] font-bold text-white shadow-xs hover:opacity-95"
                 >
                   <span>YouTube</span>
+                  <ExternalLink className="size-3" />
+                </a>
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {/* 15. District Guide (@mohnyin.com) TikTok (အောက်ဆုံးတွင် ကျစ်ကျစ်လျစ်လျစ် ပြသခြင်း) */}
+        {latestTiktokPost ? (
+          <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+            <div className="p-3 space-y-2.5">
+              <a
+                href={normalizeExternalUrl(latestTiktokPost.website_url)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group relative block aspect-[4/3] w-full overflow-hidden rounded-xl bg-gradient-to-br from-slate-900 via-zinc-900 to-neutral-800 shadow-xs"
+              >
+                {latestTiktokPost.audio_url?.trim() ? (
+                  <img
+                    src={latestTiktokPost.audio_url.trim()}
+                    alt={latestTiktokPost.title}
+                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105 group-hover:opacity-90"
+                  />
+                ) : (
+                  <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-white/90">
+                    <div className="flex size-14 items-center justify-center rounded-2xl bg-white/10 text-2xl font-black">
+                      ♪
+                    </div>
+                    <span className="text-xs font-extrabold tracking-wide">
+                      District Guide (@mohnyin.com)
+                    </span>
+                  </div>
+                )}
+                <div className="absolute inset-0 flex items-center justify-center bg-black/25 transition group-hover:bg-black/35">
+                  <div className="flex size-14 items-center justify-center rounded-full bg-black/85 text-white ring-2 ring-cyan-400 shadow-lg transition group-hover:scale-110">
+                    <Play className="ml-0.5 size-7 fill-white" />
+                  </div>
+                </div>
+                <span className="absolute top-2.5 left-2.5 rounded-md bg-black/85 px-2.5 py-0.5 text-[11px] font-extrabold text-white ring-1 ring-white/20">
+                  TikTok · @mohnyin.com
+                </span>
+                <span className="absolute bottom-2.5 right-2.5 rounded-md bg-black/75 px-2 py-0.5 text-[11px] font-bold text-white">
+                  TikTok တွင် ဖွင့်ကြည့်ရန်
+                </span>
+              </a>
+
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h3 className="line-clamp-3 text-sm sm:text-base font-extrabold leading-snug text-slate-900">
+                    {latestTiktokPost.title}
+                  </h3>
+                  {latestTiktokPost.created_at ? (
+                    <p className="mt-1 text-[11px] font-semibold text-slate-500">
+                      {formatShortMmDate(latestTiktokPost.created_at)}
+                    </p>
+                  ) : null}
+                </div>
+                <a
+                  href={normalizeExternalUrl(latestTiktokPost.website_url)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="TikTok တွင်ကြည့်ရန်"
+                  className="flex shrink-0 items-center gap-1 rounded-full bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-white shadow-xs hover:opacity-95"
+                >
+                  <span>TikTok</span>
                   <ExternalLink className="size-3" />
                 </a>
               </div>
