@@ -12,7 +12,7 @@ jobs:
   sync-bbc-video:
     runs-on: ubuntu-latest
     steps:
-      - name: Fetch BBC Burmese Latest Video (Uploads Playlist + Channel + Streams)
+      - name: Fetch BBC Burmese Latest Video (Temp Files + Uploads Playlist)
         env:
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
@@ -22,12 +22,10 @@ jobs:
           UPLOADS_PLAYLIST_ID="UUd9maKo3B6jX8pCPzLa2hvA"
           UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 
-          PLAYLIST_XML=$(curl -sSL -A "$UA" "https://www.youtube.com/feeds/videos.xml?playlist_id=${UPLOADS_PLAYLIST_ID}" || true)
-          CHANNEL_XML=$(curl -sSL -A "$UA" "https://www.youtube.com/feeds/videos.xml?channel_id=${CHANNEL_ID}" || true)
-          STREAMS_HTML=$(curl -sSL -A "$UA" -H "Accept-Language: en-US,en;q=0.9" -b "CONSENT=YES+cb.20210328-17-p0.en+FX+999" "https://www.youtube.com/@BBCNewsBurmese/streams" || true)
-          VIDEOS_HTML=$(curl -sSL -A "$UA" -H "Accept-Language: en-US,en;q=0.9" -b "CONSENT=YES+cb.20210328-17-p0.en+FX+999" "https://www.youtube.com/@BBCNewsBurmese/videos" || true)
-
-          export PLAYLIST_XML CHANNEL_XML STREAMS_HTML VIDEOS_HTML
+          curl -sSL -A "$UA" "https://www.youtube.com/feeds/videos.xml?playlist_id=${UPLOADS_PLAYLIST_ID}" -o /tmp/playlist.xml || true
+          curl -sSL -A "$UA" "https://www.youtube.com/feeds/videos.xml?channel_id=${CHANNEL_ID}" -o /tmp/channel.xml || true
+          curl -sSL -A "$UA" -H "Accept-Language: en-US,en;q=0.9" -b "CONSENT=YES+cb.20210328-17-p0.en+FX+999" "https://www.youtube.com/@BBCNewsBurmese/streams" -o /tmp/streams.html || true
+          curl -sSL -A "$UA" -H "Accept-Language: en-US,en;q=0.9" -b "CONSENT=YES+cb.20210328-17-p0.en+FX+999" "https://www.youtube.com/@BBCNewsBurmese/videos" -o /tmp/videos.html || true
 
           PARSED=$(python3 - << 'EOF'
           import os, re, json, xml.etree.ElementTree as ET
@@ -35,7 +33,14 @@ jobs:
 
           candidates = []
 
-          def parse_rss(xml_str, source_name):
+          def read_file(path):
+              if not os.path.exists(path):
+                  return ""
+              with open(path, "r", encoding="utf-8", errors="ignore") as f:
+                  return f.read()
+
+          def parse_rss(path, source_name):
+              xml_str = read_file(path)
               if not xml_str or "<entry>" not in xml_str:
                   return
               try:
@@ -51,10 +56,11 @@ jobs:
               except Exception:
                   pass
 
-          parse_rss(os.environ.get("PLAYLIST_XML", ""), "uploads_playlist")
-          parse_rss(os.environ.get("CHANNEL_XML", ""), "channel_rss")
+          parse_rss("/tmp/playlist.xml", "uploads_playlist")
+          parse_rss("/tmp/channel.xml", "channel_rss")
 
-          def parse_html(html, source_name):
+          def parse_html(path, source_name):
+              html = read_file(path)
               if not html:
                   return
               m = re.search(r'"videoRenderer":\{"videoId":"([a-zA-Z0-9_-]{11})".*?"title":\{"runs":\[\{"text":"(.*?)"\}', html)
@@ -62,12 +68,11 @@ jobs:
                   vid = m.group(1)
                   title = json.loads(f'"{m.group(2)}"')
                   now_iso = datetime.now(timezone.utc).isoformat()
-                  # Only add if not already found in RSS with exact timestamp
                   if not any(c[1] == vid for c in candidates):
                       candidates.append((datetime.now(timezone.utc).timestamp(), vid, title, now_iso, source_name))
 
-          parse_html(os.environ.get("STREAMS_HTML", ""), "streams_tab")
-          parse_html(os.environ.get("VIDEOS_HTML", ""), "videos_tab")
+          parse_html("/tmp/streams.html", "streams_tab")
+          parse_html("/tmp/videos.html", "videos_tab")
 
           if not candidates:
               exit(0)
