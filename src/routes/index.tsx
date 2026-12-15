@@ -417,6 +417,7 @@ function Home() {
   const [showGuideFbEmbed, setShowGuideFbEmbed] = useState(false);
   const [showFbEmbed, setShowFbEmbed] = useState(false);
   const [playingBbcVideoId, setPlayingBbcVideoId] = useState<string | null>(null);
+  const [playingMnjVideoId, setPlayingMnjVideoId] = useState<string | null>(null);
 
   const loadTravelPosts = useCallback(async () => {
     const candidateTables = [
@@ -578,17 +579,27 @@ function Home() {
     return effectiveTravelPosts.filter((p) => p.town === selectedTown);
   }, [effectiveTravelPosts, selectedTown]);
 
-  // BBC video is separated from text BREAKING NEWS cards
+  // BBC and Myitkyina News Journal videos are separated from text BREAKING NEWS cards
   const latestBbcVideo = useMemo(() => {
     return breakingNews.find((item) => item.title_color === "bbc") ?? null;
+  }, [breakingNews]);
+
+  const latestMnjVideo = useMemo(() => {
+    return breakingNews.find((item) => item.title_color === "mnj") ?? null;
   }, [breakingNews]);
 
   const bbcYouTubeId = useMemo(() => {
     return latestBbcVideo ? extractYouTubeId(latestBbcVideo.website_url) : "";
   }, [latestBbcVideo]);
 
+  const mnjYouTubeId = useMemo(() => {
+    return latestMnjVideo ? extractYouTubeId(latestMnjVideo.website_url) : "";
+  }, [latestMnjVideo]);
+
   const regularBreakingNews = useMemo(() => {
-    return breakingNews.filter((item) => item.title_color !== "bbc");
+    return breakingNews.filter(
+      (item) => item.title_color !== "bbc" && item.title_color !== "mnj"
+    );
   }, [breakingNews]);
 
   const monthGroups = useMemo(() => {
@@ -1329,7 +1340,7 @@ function Home() {
 
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <h3 className="text-sm sm:text-base font-extrabold leading-snug text-slate-900">
+                  <h3 className="line-clamp-3 text-sm sm:text-base font-extrabold leading-snug text-slate-900">
                     {latestBbcVideo.title}
                   </h3>
                   {latestBbcVideo.created_at ? (
@@ -1344,6 +1355,81 @@ function Home() {
                   rel="noopener noreferrer"
                   aria-label="YouTube တွင်ကြည့်ရန်"
                   className="flex shrink-0 items-center gap-1 rounded-full bg-[#bb1919] px-3 py-1.5 text-[11px] font-bold text-white shadow-xs hover:opacity-95"
+                >
+                  <span>YouTube</span>
+                  <ExternalLink className="size-3" />
+                </a>
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {/* 12. Myitkyina News Journal (BBC အောက်တွင် ကျစ်ကျစ်လျစ်လျစ် ပြသခြင်း) */}
+        {latestMnjVideo ? (
+          <section className="overflow-hidden rounded-2xl border border-emerald-200/90 bg-white shadow-sm">
+            <div className="p-3 space-y-2.5">
+              {mnjYouTubeId && playingMnjVideoId === mnjYouTubeId ? (
+                <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black shadow-inner">
+                  <iframe
+                    title={latestMnjVideo.title}
+                    src={`https://www.youtube.com/embed/${mnjYouTubeId}?autoplay=1&rel=0`}
+                    className="h-full w-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowFullScreen
+                  />
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (mnjYouTubeId) {
+                      setPlayingMnjVideoId(mnjYouTubeId);
+                    } else {
+                      const target = normalizeExternalUrl(latestMnjVideo.website_url);
+                      if (target) window.open(target, "_blank", "noopener,noreferrer");
+                    }
+                  }}
+                  className="group relative block aspect-video w-full overflow-hidden rounded-xl bg-slate-900 shadow-xs focus:outline-none"
+                >
+                  <img
+                    src={
+                      latestMnjVideo.audio_url?.trim() ||
+                      (mnjYouTubeId ? `https://i.ytimg.com/vi/${mnjYouTubeId}/hqdefault.jpg` : "")
+                    }
+                    alt={latestMnjVideo.title}
+                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105 group-hover:opacity-90"
+                  />
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/25 transition group-hover:bg-black/35">
+                    <div className="flex size-14 items-center justify-center rounded-full bg-[#ff0000] text-white shadow-lg transition group-hover:scale-110">
+                      <Play className="ml-0.5 size-7 fill-white" />
+                    </div>
+                  </div>
+                  <span className="absolute top-2.5 left-2.5 rounded-md bg-emerald-700/95 px-2 py-0.5 text-[11px] font-extrabold text-white">
+                    Myitkyina News Journal
+                  </span>
+                  <span className="absolute bottom-2.5 right-2.5 rounded-md bg-black/75 px-2 py-0.5 text-[11px] font-bold text-white">
+                    နှိပ်၍ ဖွင့်ကြည့်ရန်
+                  </span>
+                </button>
+              )}
+
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h3 className="line-clamp-3 text-sm sm:text-base font-extrabold leading-snug text-slate-900">
+                    {latestMnjVideo.title}
+                  </h3>
+                  {latestMnjVideo.created_at ? (
+                    <p className="mt-1 text-[11px] font-semibold text-slate-500">
+                      {formatShortMmDate(latestMnjVideo.created_at)}
+                    </p>
+                  ) : null}
+                </div>
+                <a
+                  href={normalizeExternalUrl(latestMnjVideo.website_url)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="YouTube တွင်ကြည့်ရန်"
+                  className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-700 px-3 py-1.5 text-[11px] font-bold text-white shadow-xs hover:opacity-95"
                 >
                   <span>YouTube</span>
                   <ExternalLink className="size-3" />
