@@ -418,6 +418,7 @@ function Home() {
   const [showFbEmbed, setShowFbEmbed] = useState(false);
   const [playingBbcVideoId, setPlayingBbcVideoId] = useState<string | null>(null);
   const [playingMnjVideoId, setPlayingMnjVideoId] = useState<string | null>(null);
+  const [playingVomVideoId, setPlayingVomVideoId] = useState<string | null>(null);
 
   const loadTravelPosts = useCallback(async () => {
     const candidateTables = [
@@ -579,13 +580,17 @@ function Home() {
     return effectiveTravelPosts.filter((p) => p.town === selectedTown);
   }, [effectiveTravelPosts, selectedTown]);
 
-  // BBC and Myitkyina News Journal videos are separated from text BREAKING NEWS cards
+  // BBC, Myitkyina News Journal, and Voice Of Myanmar videos are separated from text BREAKING NEWS cards
   const latestBbcVideo = useMemo(() => {
     return breakingNews.find((item) => item.title_color === "bbc") ?? null;
   }, [breakingNews]);
 
   const latestMnjVideo = useMemo(() => {
     return breakingNews.find((item) => item.title_color === "mnj") ?? null;
+  }, [breakingNews]);
+
+  const latestVomVideo = useMemo(() => {
+    return breakingNews.find((item) => item.title_color === "vom") ?? null;
   }, [breakingNews]);
 
   const bbcYouTubeId = useMemo(() => {
@@ -596,9 +601,16 @@ function Home() {
     return latestMnjVideo ? extractYouTubeId(latestMnjVideo.website_url) : "";
   }, [latestMnjVideo]);
 
+  const vomYouTubeId = useMemo(() => {
+    return latestVomVideo ? extractYouTubeId(latestVomVideo.website_url) : "";
+  }, [latestVomVideo]);
+
   const regularBreakingNews = useMemo(() => {
     return breakingNews.filter(
-      (item) => item.title_color !== "bbc" && item.title_color !== "mnj"
+      (item) =>
+        item.title_color !== "bbc" &&
+        item.title_color !== "mnj" &&
+        item.title_color !== "vom"
     );
   }, [breakingNews]);
 
@@ -1430,6 +1442,81 @@ function Home() {
                   rel="noopener noreferrer"
                   aria-label="YouTube တွင်ကြည့်ရန်"
                   className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-700 px-3 py-1.5 text-[11px] font-bold text-white shadow-xs hover:opacity-95"
+                >
+                  <span>YouTube</span>
+                  <ExternalLink className="size-3" />
+                </a>
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {/* 13. Voice Of Myanmar (Myitkyina News Journal အောက်တွင် ကျစ်ကျစ်လျစ်လျစ် ပြသခြင်း) */}
+        {latestVomVideo ? (
+          <section className="overflow-hidden rounded-2xl border border-blue-200/90 bg-white shadow-sm">
+            <div className="p-3 space-y-2.5">
+              {vomYouTubeId && playingVomVideoId === vomYouTubeId ? (
+                <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black shadow-inner">
+                  <iframe
+                    title={latestVomVideo.title}
+                    src={`https://www.youtube.com/embed/${vomYouTubeId}?autoplay=1&rel=0`}
+                    className="h-full w-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowFullScreen
+                  />
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (vomYouTubeId) {
+                      setPlayingVomVideoId(vomYouTubeId);
+                    } else {
+                      const target = normalizeExternalUrl(latestVomVideo.website_url);
+                      if (target) window.open(target, "_blank", "noopener,noreferrer");
+                    }
+                  }}
+                  className="group relative block aspect-video w-full overflow-hidden rounded-xl bg-slate-900 shadow-xs focus:outline-none"
+                >
+                  <img
+                    src={
+                      latestVomVideo.audio_url?.trim() ||
+                      (vomYouTubeId ? `https://i.ytimg.com/vi/${vomYouTubeId}/hqdefault.jpg` : "")
+                    }
+                    alt={latestVomVideo.title}
+                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105 group-hover:opacity-90"
+                  />
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/25 transition group-hover:bg-black/35">
+                    <div className="flex size-14 items-center justify-center rounded-full bg-[#ff0000] text-white shadow-lg transition group-hover:scale-110">
+                      <Play className="ml-0.5 size-7 fill-white" />
+                    </div>
+                  </div>
+                  <span className="absolute top-2.5 left-2.5 rounded-md bg-[#0b5ed7]/95 px-2 py-0.5 text-[11px] font-extrabold text-white">
+                    Voice Of Myanmar
+                  </span>
+                  <span className="absolute bottom-2.5 right-2.5 rounded-md bg-black/75 px-2 py-0.5 text-[11px] font-bold text-white">
+                    နှိပ်၍ ဖွင့်ကြည့်ရန်
+                  </span>
+                </button>
+              )}
+
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h3 className="line-clamp-3 text-sm sm:text-base font-extrabold leading-snug text-slate-900">
+                    {latestVomVideo.title}
+                  </h3>
+                  {latestVomVideo.created_at ? (
+                    <p className="mt-1 text-[11px] font-semibold text-slate-500">
+                      {formatShortMmDate(latestVomVideo.created_at)}
+                    </p>
+                  ) : null}
+                </div>
+                <a
+                  href={normalizeExternalUrl(latestVomVideo.website_url)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="YouTube တွင်ကြည့်ရန်"
+                  className="flex shrink-0 items-center gap-1 rounded-full bg-[#0b5ed7] px-3 py-1.5 text-[11px] font-bold text-white shadow-xs hover:opacity-95"
                 >
                   <span>YouTube</span>
                   <ExternalLink className="size-3" />
