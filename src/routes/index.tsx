@@ -169,6 +169,12 @@ function extractYouTubeId(url: string): string {
   return m ? m[1] : "";
 }
 
+function extractTikTokId(url: string): string {
+  if (!url) return "";
+  const m = url.match(/\/(?:video|photo)\/(\d+)/);
+  return m ? m[1] : "";
+}
+
 function isValidMyanmarPhone(raw: string): boolean {
   const digits = raw.replace(/\D/g, "");
   if (digits.length < 7 || digits.length > 13) return false;
@@ -420,6 +426,7 @@ function Home() {
   const [playingMnjVideoId, setPlayingMnjVideoId] = useState<string | null>(null);
   const [playingVomVideoId, setPlayingVomVideoId] = useState<string | null>(null);
   const [playingTbhVideoId, setPlayingTbhVideoId] = useState<string | null>(null);
+  const [playingTiktokVideoId, setPlayingTiktokVideoId] = useState<string | null>(null);
 
   const loadTravelPosts = useCallback(async () => {
     const candidateTables = [
@@ -617,6 +624,10 @@ function Home() {
   const tbhYouTubeId = useMemo(() => {
     return latestTbhVideo ? extractYouTubeId(latestTbhVideo.website_url) : "";
   }, [latestTbhVideo]);
+
+  const tiktokVideoId = useMemo(() => {
+    return latestTiktokPost ? extractTikTokId(latestTiktokPost.website_url) : "";
+  }, [latestTiktokPost]);
 
   const regularBreakingNews = useMemo(() => {
     return breakingNews.filter(
@@ -1616,44 +1627,62 @@ function Home() {
           </section>
         ) : null}
 
-        {/* 15. District Guide (@mohnyin.com) TikTok (အောက်ဆုံးတွင် ကျစ်ကျစ်လျစ်လျစ် ပြသခြင်း) */}
+        {/* 15. District Guide (@mohnyin.com) TikTok (App/Website ထဲတွင် တိုက်ရိုက် ဖွင့်ကြည့်နိုင်ရန်) */}
         {latestTiktokPost ? (
           <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
             <div className="p-3 space-y-2.5">
-              <a
-                href={normalizeExternalUrl(latestTiktokPost.website_url)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group relative block aspect-[4/3] w-full overflow-hidden rounded-xl bg-gradient-to-br from-slate-900 via-zinc-900 to-neutral-800 shadow-xs"
-              >
-                {latestTiktokPost.audio_url?.trim() ? (
-                  <img
-                    src={latestTiktokPost.audio_url.trim()}
-                    alt={latestTiktokPost.title}
-                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105 group-hover:opacity-90"
+              {tiktokVideoId && playingTiktokVideoId === tiktokVideoId ? (
+                <div className="relative mx-auto aspect-[9/16] max-h-[540px] w-full max-w-[325px] overflow-hidden rounded-xl bg-black shadow-inner">
+                  <iframe
+                    title={latestTiktokPost.title}
+                    src={`https://www.tiktok.com/embed/v2/${tiktokVideoId}`}
+                    className="h-full w-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+                    allowFullScreen
                   />
-                ) : (
-                  <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-white/90">
-                    <div className="flex size-14 items-center justify-center rounded-2xl bg-white/10 text-2xl font-black">
-                      ♪
-                    </div>
-                    <span className="text-xs font-extrabold tracking-wide">
-                      District Guide (@mohnyin.com)
-                    </span>
-                  </div>
-                )}
-                <div className="absolute inset-0 flex items-center justify-center bg-black/25 transition group-hover:bg-black/35">
-                  <div className="flex size-14 items-center justify-center rounded-full bg-black/85 text-white ring-2 ring-cyan-400 shadow-lg transition group-hover:scale-110">
-                    <Play className="ml-0.5 size-7 fill-white" />
-                  </div>
                 </div>
-                <span className="absolute top-2.5 left-2.5 rounded-md bg-black/85 px-2.5 py-0.5 text-[11px] font-extrabold text-white ring-1 ring-white/20">
-                  TikTok · @mohnyin.com
-                </span>
-                <span className="absolute bottom-2.5 right-2.5 rounded-md bg-black/75 px-2 py-0.5 text-[11px] font-bold text-white">
-                  TikTok တွင် ဖွင့်ကြည့်ရန်
-                </span>
-              </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (tiktokVideoId) {
+                      setPlayingTiktokVideoId(tiktokVideoId);
+                    } else {
+                      const target = normalizeExternalUrl(latestTiktokPost.website_url);
+                      if (target) window.open(target, "_blank", "noopener,noreferrer");
+                    }
+                  }}
+                  className="group relative block aspect-[4/3] w-full overflow-hidden rounded-xl bg-gradient-to-br from-slate-900 via-zinc-900 to-neutral-800 shadow-xs focus:outline-none"
+                >
+                  {latestTiktokPost.audio_url?.trim() ? (
+                    <img
+                      src={latestTiktokPost.audio_url.trim()}
+                      alt={latestTiktokPost.title}
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-105 group-hover:opacity-90"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-white/90">
+                      <div className="flex size-14 items-center justify-center rounded-2xl bg-white/10 text-2xl font-black">
+                        ♪
+                      </div>
+                      <span className="text-xs font-extrabold tracking-wide">
+                        District Guide (@mohnyin.com)
+                      </span>
+                    </div>
+                  )}
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/25 transition group-hover:bg-black/35">
+                    <div className="flex size-14 items-center justify-center rounded-full bg-black/85 text-white ring-2 ring-cyan-400 shadow-lg transition group-hover:scale-110">
+                      <Play className="ml-0.5 size-7 fill-white" />
+                    </div>
+                  </div>
+                  <span className="absolute top-2.5 left-2.5 rounded-md bg-black/85 px-2.5 py-0.5 text-[11px] font-extrabold text-white ring-1 ring-white/20">
+                    TikTok · @mohnyin.com
+                  </span>
+                  <span className="absolute bottom-2.5 right-2.5 rounded-md bg-black/75 px-2 py-0.5 text-[11px] font-bold text-white">
+                    နှိပ်၍ ဖွင့်ကြည့်ရန်
+                  </span>
+                </button>
+              )}
 
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
