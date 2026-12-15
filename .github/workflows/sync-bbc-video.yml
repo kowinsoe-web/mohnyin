@@ -1,4 +1,4 @@
-name: Sync BBC, Myitkyina, VOM & TBH Latest Videos
+name: Sync YouTube & TikTok Latest Posts
 
 on:
   schedule:
@@ -12,13 +12,69 @@ jobs:
   sync-bbc-video:
     runs-on: ubuntu-latest
     steps:
-      - name: Fetch Latest Videos via yt-dlp
+      - name: Fetch Latest YouTube & TikTok Posts via yt-dlp
         env:
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
         run: |
           set -e
           python3 -m pip install -q --upgrade yt-dlp
+
+          upsert_news() {
+            TAG="$1"
+            LABEL="$2"
+            VIDEO_TITLE="$3"
+            WATCH_URL="$4"
+            THUMB_URL="$5"
+            PUBLISHED="$6"
+
+            SUPA_URL="${SUPABASE_URL%/}"
+
+            EXISTING=$(curl -sSL \
+              -H "apikey: ${SUPABASE_ANON_KEY}" \
+              -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
+              "${SUPA_URL}/rest/v1/update_news?title_color=eq.${TAG}&select=id,website_url")
+
+            ALREADY=$(printf '%s' "$EXISTING" | WATCH_URL="$WATCH_URL" python3 -c '
+          import os, sys, json
+          rows = json.loads(sys.stdin.read() or "[]")
+          print("yes" if len(rows) == 1 and rows[0].get("website_url") == os.environ["WATCH_URL"] else "no")
+          ')
+
+            if [ "$ALREADY" = "yes" ]; then
+              echo "[$TAG] Already up-to-date: $WATCH_URL"
+              return 0
+            fi
+
+            curl -sSL -X DELETE \
+              -H "apikey: ${SUPABASE_ANON_KEY}" \
+              -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
+              "${SUPA_URL}/rest/v1/update_news?title_color=eq.${TAG}"
+
+            PAYLOAD=$(VIDEO_TITLE="$VIDEO_TITLE" TAG="$TAG" LABEL="$LABEL" WATCH_URL="$WATCH_URL" THUMB_URL="$THUMB_URL" PUBLISHED="$PUBLISHED" python3 -c '
+          import os, json
+          print(json.dumps({
+              "title": os.environ["VIDEO_TITLE"],
+              "title_color": os.environ["TAG"],
+              "content": os.environ["LABEL"],
+              "website_url": os.environ["WATCH_URL"],
+              "audio_url": os.environ["THUMB_URL"],
+              "sort_order": 0,
+              "is_visible": True,
+              "created_at": os.environ["PUBLISHED"]
+          }))
+          ')
+
+            curl -sSL -f -X POST \
+              -H "apikey: ${SUPABASE_ANON_KEY}" \
+              -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
+              -H "Content-Type: application/json" \
+              -H "Prefer: return=minimal" \
+              -d "$PAYLOAD" \
+              "${SUPA_URL}/rest/v1/update_news"
+
+            echo "[$TAG] Successfully synced: $WATCH_URL - $VIDEO_TITLE"
+          }
 
           sync_channel() {
             TAG="$1"
@@ -61,7 +117,6 @@ jobs:
 
             VIDEO_ID=$(printf '%s' "$PARSED" | cut -f1)
             PUBLISHED=$(printf '%s' "$PARSED" | cut -f2)
-            SOURCE_USED=$(printf '%s' "$PARSED" | cut -f3)
             VIDEO_TITLE=$(printf '%s' "$PARSED" | cut -f4-)
 
             if [ -z "$VIDEO_ID" ] || [ -z "$VIDEO_TITLE" ]; then
@@ -69,59 +124,61 @@ jobs:
               return 0
             fi
 
-            echo "[$TAG] Resolved ($SOURCE_USED): $VIDEO_ID - $VIDEO_TITLE"
-
             WATCH_URL="https://www.youtube.com/watch?v=${VIDEO_ID}"
             THUMB_URL="https://i.ytimg.com/vi/${VIDEO_ID}/hqdefault.jpg"
-            SUPA_URL="${SUPABASE_URL%/}"
+            upsert_news "$TAG" "$LABEL" "$VIDEO_TITLE" "$WATCH_URL" "$THUMB_URL" "$PUBLISHED"
+          }
 
-            EXISTING=$(curl -sSL \
-              -H "apikey: ${SUPABASE_ANON_KEY}" \
-              -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
-              "${SUPA_URL}/rest/v1/update_news?title_color=eq.${TAG}&select=id,website_url")
+          sync_tiktok() {
+            TAG="tiktok"
+            HANDLE="@mohnyin.com"
+            LABEL="District Guide (@mohnyin.com) — နောက်ဆုံးရ TikTok Post"
 
-            ALREADY=$(printf '%s' "$EXISTING" | WATCH_URL="$WATCH_URL" python3 -c '
-          import os, sys, json
-          rows = json.loads(sys.stdin.read() or "[]")
-          print("yes" if len(rows) == 1 and rows[0].get("website_url") == os.environ["WATCH_URL"] else "no")
-          ')
+            TT_JSON=$(yt-dlp --flat-playlist --playlist-end 1 -J "https://www.tiktok.com/${HANDLE}" 2>/dev/null || echo "{}")
+            export TT_JSON
 
-            if [ "$ALREADY" = "yes" ]; then
-              echo "[$TAG] Already up-to-date: $VIDEO_ID"
+            PARSED=$(python3 - << 'EOF'
+          import os, json
+          from datetime import datetime, timezone
+
+          try:
+              data = json.loads(os.environ.get("TT_JSON", "{}"))
+              entries = data.get("entries") or []
+              if not entries:
+                  exit(0)
+              e = entries[0]
+              vid = str(e.get("id") or "").strip()
+              url = (e.get("webpage_url") or e.get("url") or "").strip()
+              if not url and vid:
+                  url = f"https://www.tiktok.com/@mohnyin.com/video/{vid}"
+              title = (e.get("title") or e.get("description") or "District Guide (@mohnyin.com) TikTok Post").strip()
+              title = " ".join(title.split())
+              thumbs = e.get("thumbnails") or []
+              thumb = (e.get("thumbnail") or (thumbs[-1].get("url") if thumbs else "") or "").strip()
+              ts = e.get("timestamp") or 0
+              pub_iso = datetime.fromtimestamp(ts, tz=timezone.utc).isoformat() if ts else datetime.now(timezone.utc).isoformat()
+              if url:
+                  print(f"{url}\t{pub_iso}\t{thumb}\t{title}")
+          except Exception:
+              pass
+          EOF
+            )
+
+            WATCH_URL=$(printf '%s' "$PARSED" | cut -f1)
+            PUBLISHED=$(printf '%s' "$PARSED" | cut -f2)
+            THUMB_URL=$(printf '%s' "$PARSED" | cut -f3)
+            VIDEO_TITLE=$(printf '%s' "$PARSED" | cut -f4-)
+
+            if [ -z "$WATCH_URL" ]; then
+              echo "Warning: Could not resolve latest TikTok post for ${HANDLE}"
               return 0
             fi
 
-            curl -sSL -X DELETE \
-              -H "apikey: ${SUPABASE_ANON_KEY}" \
-              -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
-              "${SUPA_URL}/rest/v1/update_news?title_color=eq.${TAG}"
-
-            PAYLOAD=$(VIDEO_TITLE="$VIDEO_TITLE" TAG="$TAG" LABEL="$LABEL" WATCH_URL="$WATCH_URL" THUMB_URL="$THUMB_URL" PUBLISHED="$PUBLISHED" python3 -c '
-          import os, json
-          print(json.dumps({
-              "title": os.environ["VIDEO_TITLE"],
-              "title_color": os.environ["TAG"],
-              "content": os.environ["LABEL"],
-              "website_url": os.environ["WATCH_URL"],
-              "audio_url": os.environ["THUMB_URL"],
-              "sort_order": 0,
-              "is_visible": True,
-              "created_at": os.environ["PUBLISHED"]
-          }))
-          ')
-
-            curl -sSL -f -X POST \
-              -H "apikey: ${SUPABASE_ANON_KEY}" \
-              -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
-              -H "Content-Type: application/json" \
-              -H "Prefer: return=minimal" \
-              -d "$PAYLOAD" \
-              "${SUPA_URL}/rest/v1/update_news"
-
-            echo "[$TAG] Successfully synced: $VIDEO_ID - $VIDEO_TITLE"
+            upsert_news "$TAG" "$LABEL" "$VIDEO_TITLE" "$WATCH_URL" "$THUMB_URL" "$PUBLISHED"
           }
 
           sync_channel "bbc" "@BBCNewsBurmese" "BBC News မြန်မာ — နောက်ဆုံးရ ရုပ်သံသတင်း"
           sync_channel "mnj" "@MyitkyinaNewsJournal" "Myitkyina News Journal — နောက်ဆုံးရ ရုပ်သံသတင်း"
           sync_channel "vom" "@VoiceOfMyanmar" "Voice Of Myanmar — နောက်ဆုံးရ ရုပ်သံသတင်း"
           sync_channel "tbh" "@TBHLabs" "TBH Labs — နောက်ဆုံးရ ဗီဒီယို"
+          sync_tiktok
