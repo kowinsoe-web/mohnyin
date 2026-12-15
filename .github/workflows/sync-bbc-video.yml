@@ -12,69 +12,88 @@ jobs:
   sync-bbc-video:
     runs-on: ubuntu-latest
     steps:
-      - name: Fetch BBC Burmese Latest Video via curl
+      - name: Fetch BBC Burmese Latest Video (Uploads Playlist + Channel + Streams)
         env:
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
         run: |
           set -e
           CHANNEL_ID="UCd9maKo3B6jX8pCPzLa2hvA"
+          UPLOADS_PLAYLIST_ID="UUd9maKo3B6jX8pCPzLa2hvA"
           UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 
-          # 1. Fetch @BBCNewsBurmese/videos directly via curl (Zero RSS delay)
-          HTML=$(curl -sSL -A "$UA" -H "Accept-Language: en-US,en;q=0.9" -b "CONSENT=YES+cb.20210328-17-p0.en+FX+999" "https://www.youtube.com/@BBCNewsBurmese/videos" || true)
+          PLAYLIST_XML=$(curl -sSL -A "$UA" "https://www.youtube.com/feeds/videos.xml?playlist_id=${UPLOADS_PLAYLIST_ID}" || true)
+          CHANNEL_XML=$(curl -sSL -A "$UA" "https://www.youtube.com/feeds/videos.xml?channel_id=${CHANNEL_ID}" || true)
+          STREAMS_HTML=$(curl -sSL -A "$UA" -H "Accept-Language: en-US,en;q=0.9" -b "CONSENT=YES+cb.20210328-17-p0.en+FX+999" "https://www.youtube.com/@BBCNewsBurmese/streams" || true)
+          VIDEOS_HTML=$(curl -sSL -A "$UA" -H "Accept-Language: en-US,en;q=0.9" -b "CONSENT=YES+cb.20210328-17-p0.en+FX+999" "https://www.youtube.com/@BBCNewsBurmese/videos" || true)
 
-          PARSED=$(printf '%s' "$HTML" | python3 -c '
-          import sys, re, json
-          html = sys.stdin.read()
-          m = re.search(r"\"videoRenderer\":\{\"videoId\":\"([a-zA-Z0-9_-]{11})\".*?\"title\":\{\"runs\":\[\{\"text\":\"(.*?)\"\}", html)
-          if m:
-              vid = m.group(1)
-              title = json.loads("\"" + m.group(2) + "\"")
-              print(vid + "\t" + title)
-          ' || true)
+          export PLAYLIST_XML CHANNEL_XML STREAMS_HTML VIDEOS_HTML
+
+          PARSED=$(python3 - << 'EOF'
+          import os, re, json, xml.etree.ElementTree as ET
+          from datetime import datetime, timezone
+
+          candidates = []
+
+          def parse_rss(xml_str, source_name):
+              if not xml_str or "<entry>" not in xml_str:
+                  return
+              try:
+                  root = ET.fromstring(xml_str)
+                  ns = {"atom": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/schemas/2015"}
+                  for entry in root.findall("atom:entry", ns)[:3]:
+                      vid = entry.findtext("yt:videoId", default="", namespaces=ns).strip()
+                      title = entry.findtext("atom:title", default="", namespaces=ns).strip()
+                      pub = entry.findtext("atom:published", default="", namespaces=ns).strip()
+                      if vid and title and pub:
+                          ts = datetime.fromisoformat(pub.replace("Z", "+00:00")).timestamp()
+                          candidates.append((ts, vid, title, pub, source_name))
+              except Exception:
+                  pass
+
+          parse_rss(os.environ.get("PLAYLIST_XML", ""), "uploads_playlist")
+          parse_rss(os.environ.get("CHANNEL_XML", ""), "channel_rss")
+
+          def parse_html(html, source_name):
+              if not html:
+                  return
+              m = re.search(r'"videoRenderer":\{"videoId":"([a-zA-Z0-9_-]{11})".*?"title":\{"runs":\[\{"text":"(.*?)"\}', html)
+              if m:
+                  vid = m.group(1)
+                  title = json.loads(f'"{m.group(2)}"')
+                  now_iso = datetime.now(timezone.utc).isoformat()
+                  # Only add if not already found in RSS with exact timestamp
+                  if not any(c[1] == vid for c in candidates):
+                      candidates.append((datetime.now(timezone.utc).timestamp(), vid, title, now_iso, source_name))
+
+          parse_html(os.environ.get("STREAMS_HTML", ""), "streams_tab")
+          parse_html(os.environ.get("VIDEOS_HTML", ""), "videos_tab")
+
+          if not candidates:
+              exit(0)
+
+          candidates.sort(key=lambda x: x[0], reverse=True)
+          best = candidates[0]
+          print(f"{best[1]}\t{best[3]}\t{best[4]}\t{best[2]}")
+          EOF
+          )
 
           VIDEO_ID=$(printf '%s' "$PARSED" | cut -f1)
-          VIDEO_TITLE=$(printf '%s' "$PARSED" | cut -f2-)
-          PUBLISHED=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-
-          # 2. Fallback to YouTube RSS feed via curl if direct scrape is empty
-          if [ -z "$VIDEO_ID" ] || [ -z "$VIDEO_TITLE" ]; then
-            RSS_XML=$(curl -sSL -A "$UA" "https://www.youtube.com/feeds/videos.xml?channel_id=${CHANNEL_ID}" || true)
-            RSS_PARSED=$(printf '%s' "$RSS_XML" | python3 -c '
-          import sys, xml.etree.ElementTree as ET
-          xml_str = sys.stdin.read()
-          if not xml_str.strip():
-              sys.exit(0)
-          root = ET.fromstring(xml_str)
-          ns = {"atom": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/schemas/2015"}
-          entry = root.find("atom:entry", ns)
-          if entry is not None:
-              vid = entry.findtext("yt:videoId", default="", namespaces=ns).strip()
-              title = entry.findtext("atom:title", default="", namespaces=ns).strip()
-              pub = entry.findtext("atom:published", default="", namespaces=ns).strip()
-              print(vid + "\t" + pub + "\t" + title)
-          ' || true)
-            VIDEO_ID=$(printf '%s' "$RSS_PARSED" | cut -f1)
-            RSS_PUB=$(printf '%s' "$RSS_PARSED" | cut -f2)
-            VIDEO_TITLE=$(printf '%s' "$RSS_PARSED" | cut -f3-)
-            if [ -n "$RSS_PUB" ]; then
-              PUBLISHED="$RSS_PUB"
-            fi
-          fi
+          PUBLISHED=$(printf '%s' "$PARSED" | cut -f2)
+          SOURCE_USED=$(printf '%s' "$PARSED" | cut -f3)
+          VIDEO_TITLE=$(printf '%s' "$PARSED" | cut -f4-)
 
           if [ -z "$VIDEO_ID" ] || [ -z "$VIDEO_TITLE" ]; then
             echo "Could not resolve latest BBC video."
             exit 1
           fi
 
-          echo "Resolved Latest BBC Video: $VIDEO_ID - $VIDEO_TITLE"
+          echo "Resolved Latest BBC Video ($SOURCE_USED): $VIDEO_ID - $VIDEO_TITLE"
 
           WATCH_URL="https://www.youtube.com/watch?v=${VIDEO_ID}"
           THUMB_URL="https://i.ytimg.com/vi/${VIDEO_ID}/hqdefault.jpg"
           SUPA_URL="${SUPABASE_URL%/}"
 
-          # 3. Check if already up-to-date in Supabase
           EXISTING=$(curl -sSL \
             -H "apikey: ${SUPABASE_ANON_KEY}" \
             -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
@@ -91,13 +110,11 @@ jobs:
             exit 0
           fi
 
-          # 4. Delete older BBC entries
           curl -sSL -X DELETE \
             -H "apikey: ${SUPABASE_ANON_KEY}" \
             -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
             "${SUPA_URL}/rest/v1/update_news?title_color=eq.bbc"
 
-          # 5. Insert single latest BBC video
           PAYLOAD=$(VIDEO_TITLE="$VIDEO_TITLE" WATCH_URL="$WATCH_URL" THUMB_URL="$THUMB_URL" PUBLISHED="$PUBLISHED" python3 -c '
           import os, json
           print(json.dumps({
