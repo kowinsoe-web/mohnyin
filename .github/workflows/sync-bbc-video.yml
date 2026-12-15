@@ -1,4 +1,4 @@
-name: Sync BBC Burmese Latest Video
+name: Sync BBC & Myitkyina Latest Videos
 
 on:
   schedule:
@@ -12,7 +12,7 @@ jobs:
   sync-bbc-video:
     runs-on: ubuntu-latest
     steps:
-      - name: Fetch BBC Burmese Latest Video via yt-dlp
+      - name: Fetch BBC Burmese & Myitkyina News Journal Latest Videos via yt-dlp
         env:
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
@@ -20,13 +20,17 @@ jobs:
           set -e
           python3 -m pip install -q --upgrade yt-dlp
 
-          # Fetch latest video from @BBCNewsBurmese/videos and /streams without downloading media
-          VID_JSON=$(yt-dlp --flat-playlist --playlist-end 1 -J "https://www.youtube.com/@BBCNewsBurmese/videos" 2>/dev/null || echo "{}")
-          STR_JSON=$(yt-dlp --flat-playlist --playlist-end 1 -J "https://www.youtube.com/@BBCNewsBurmese/streams" 2>/dev/null || echo "{}")
+          sync_channel() {
+            TAG="$1"
+            HANDLE="$2"
+            LABEL="$3"
 
-          export VID_JSON STR_JSON
+            VID_JSON=$(yt-dlp --flat-playlist --playlist-end 1 -J "https://www.youtube.com/${HANDLE}/videos" 2>/dev/null || echo "{}")
+            STR_JSON=$(yt-dlp --flat-playlist --playlist-end 1 -J "https://www.youtube.com/${HANDLE}/streams" 2>/dev/null || echo "{}")
 
-          PARSED=$(python3 - << 'EOF'
+            export VID_JSON STR_JSON
+
+            PARSED=$(python3 - << 'EOF'
           import os, json
           from datetime import datetime, timezone
 
@@ -48,57 +52,56 @@ jobs:
           if not candidates:
               exit(0)
 
-          # Prefer highest timestamp; if timestamps are 0, prefer 'videos' tab first
           candidates.sort(key=lambda x: (x[0], 1 if x[3] == "videos" else 0), reverse=True)
           best = candidates[0]
           pub_iso = datetime.fromtimestamp(best[0], tz=timezone.utc).isoformat() if best[0] else datetime.now(timezone.utc).isoformat()
           print(f"{best[1]}\t{pub_iso}\t{best[3]}\t{best[2]}")
           EOF
-          )
+            )
 
-          VIDEO_ID=$(printf '%s' "$PARSED" | cut -f1)
-          PUBLISHED=$(printf '%s' "$PARSED" | cut -f2)
-          SOURCE_USED=$(printf '%s' "$PARSED" | cut -f3)
-          VIDEO_TITLE=$(printf '%s' "$PARSED" | cut -f4-)
+            VIDEO_ID=$(printf '%s' "$PARSED" | cut -f1)
+            PUBLISHED=$(printf '%s' "$PARSED" | cut -f2)
+            SOURCE_USED=$(printf '%s' "$PARSED" | cut -f3)
+            VIDEO_TITLE=$(printf '%s' "$PARSED" | cut -f4-)
 
-          if [ -z "$VIDEO_ID" ] || [ -z "$VIDEO_TITLE" ]; then
-            echo "Could not resolve latest BBC video via yt-dlp."
-            exit 1
-          fi
+            if [ -z "$VIDEO_ID" ] || [ -z "$VIDEO_TITLE" ]; then
+              echo "Warning: Could not resolve latest video for ${HANDLE}"
+              return 0
+            fi
 
-          echo "Resolved Latest BBC Video ($SOURCE_USED): $VIDEO_ID - $VIDEO_TITLE"
+            echo "[$TAG] Resolved ($SOURCE_USED): $VIDEO_ID - $VIDEO_TITLE"
 
-          WATCH_URL="https://www.youtube.com/watch?v=${VIDEO_ID}"
-          THUMB_URL="https://i.ytimg.com/vi/${VIDEO_ID}/hqdefault.jpg"
-          SUPA_URL="${SUPABASE_URL%/}"
+            WATCH_URL="https://www.youtube.com/watch?v=${VIDEO_ID}"
+            THUMB_URL="https://i.ytimg.com/vi/${VIDEO_ID}/hqdefault.jpg"
+            SUPA_URL="${SUPABASE_URL%/}"
 
-          EXISTING=$(curl -sSL \
-            -H "apikey: ${SUPABASE_ANON_KEY}" \
-            -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
-            "${SUPA_URL}/rest/v1/update_news?title_color=eq.bbc&select=id,website_url")
+            EXISTING=$(curl -sSL \
+              -H "apikey: ${SUPABASE_ANON_KEY}" \
+              -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
+              "${SUPA_URL}/rest/v1/update_news?title_color=eq.${TAG}&select=id,website_url")
 
-          ALREADY=$(printf '%s' "$EXISTING" | WATCH_URL="$WATCH_URL" python3 -c '
+            ALREADY=$(printf '%s' "$EXISTING" | WATCH_URL="$WATCH_URL" python3 -c '
           import os, sys, json
           rows = json.loads(sys.stdin.read() or "[]")
           print("yes" if len(rows) == 1 and rows[0].get("website_url") == os.environ["WATCH_URL"] else "no")
           ')
 
-          if [ "$ALREADY" = "yes" ]; then
-            echo "Latest BBC video already up-to-date: $VIDEO_ID"
-            exit 0
-          fi
+            if [ "$ALREADY" = "yes" ]; then
+              echo "[$TAG] Already up-to-date: $VIDEO_ID"
+              return 0
+            fi
 
-          curl -sSL -X DELETE \
-            -H "apikey: ${SUPABASE_ANON_KEY}" \
-            -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
-            "${SUPA_URL}/rest/v1/update_news?title_color=eq.bbc"
+            curl -sSL -X DELETE \
+              -H "apikey: ${SUPABASE_ANON_KEY}" \
+              -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
+              "${SUPA_URL}/rest/v1/update_news?title_color=eq.${TAG}"
 
-          PAYLOAD=$(VIDEO_TITLE="$VIDEO_TITLE" WATCH_URL="$WATCH_URL" THUMB_URL="$THUMB_URL" PUBLISHED="$PUBLISHED" python3 -c '
+            PAYLOAD=$(VIDEO_TITLE="$VIDEO_TITLE" TAG="$TAG" LABEL="$LABEL" WATCH_URL="$WATCH_URL" THUMB_URL="$THUMB_URL" PUBLISHED="$PUBLISHED" python3 -c '
           import os, json
           print(json.dumps({
               "title": os.environ["VIDEO_TITLE"],
-              "title_color": "bbc",
-              "content": "BBC News မြန်မာ — နောက်ဆုံးရ ရုပ်သံသတင်း",
+              "title_color": os.environ["TAG"],
+              "content": os.environ["LABEL"],
               "website_url": os.environ["WATCH_URL"],
               "audio_url": os.environ["THUMB_URL"],
               "sort_order": 0,
@@ -107,12 +110,16 @@ jobs:
           }))
           ')
 
-          curl -sSL -f -X POST \
-            -H "apikey: ${SUPABASE_ANON_KEY}" \
-            -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
-            -H "Content-Type: application/json" \
-            -H "Prefer: return=minimal" \
-            -d "$PAYLOAD" \
-            "${SUPA_URL}/rest/v1/update_news"
+            curl -sSL -f -X POST \
+              -H "apikey: ${SUPABASE_ANON_KEY}" \
+              -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
+              -H "Content-Type: application/json" \
+              -H "Prefer: return=minimal" \
+              -d "$PAYLOAD" \
+              "${SUPA_URL}/rest/v1/update_news"
 
-          echo "Successfully synced latest BBC video: $VIDEO_ID - $VIDEO_TITLE"
+            echo "[$TAG] Successfully synced: $VIDEO_ID - $VIDEO_TITLE"
+          }
+
+          sync_channel "bbc" "@BBCNewsBurmese" "BBC News မြန်မာ — နောက်ဆုံးရ ရုပ်သံသတင်း"
+          sync_channel "mnj" "@MyitkyinaNewsJournal" "Myitkyina News Journal — နောက်ဆုံးရ ရုပ်သံသတင်း"
