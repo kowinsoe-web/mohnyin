@@ -1,4 +1,4 @@
-name: Sync BBC, Myitkyina & VOM Latest Videos
+name: Sync BBC, Myitkyina, VOM & TBH Latest Videos
 
 on:
   schedule:
@@ -124,3 +124,4 @@ jobs:
           sync_channel "bbc" "@BBCNewsBurmese" "BBC News မြန်မာ — နောက်ဆုံးရ ရုပ်သံသတင်း"
           sync_channel "mnj" "@MyitkyinaNewsJournal" "Myitkyina News Journal — နောက်ဆုံးရ ရုပ်သံသတင်း"
           sync_channel "vom" "@VoiceOfMyanmar" "Voice Of Myanmar — နောက်ဆုံးရ ရုပ်သံသတင်း"
+          sync_channel "tbh" "@TBHLabs" "TBH Labs — နောက်ဆုံးရ ဗီဒီယို"
