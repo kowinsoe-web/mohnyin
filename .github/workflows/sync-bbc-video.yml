@@ -12,74 +12,47 @@ jobs:
   sync-bbc-video:
     runs-on: ubuntu-latest
     steps:
-      - name: Fetch BBC Burmese Latest Video (Temp Files + Uploads Playlist)
+      - name: Fetch BBC Burmese Latest Video via yt-dlp
         env:
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
         run: |
           set -e
-          CHANNEL_ID="UCd9maKo3B6jX8pCPzLa2hvA"
-          UPLOADS_PLAYLIST_ID="UUd9maKo3B6jX8pCPzLa2hvA"
-          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+          python3 -m pip install -q --upgrade yt-dlp
 
-          curl -sSL -A "$UA" "https://www.youtube.com/feeds/videos.xml?playlist_id=${UPLOADS_PLAYLIST_ID}" -o /tmp/playlist.xml || true
-          curl -sSL -A "$UA" "https://www.youtube.com/feeds/videos.xml?channel_id=${CHANNEL_ID}" -o /tmp/channel.xml || true
-          curl -sSL -A "$UA" -H "Accept-Language: en-US,en;q=0.9" -b "CONSENT=YES+cb.20210328-17-p0.en+FX+999" "https://www.youtube.com/@BBCNewsBurmese/streams" -o /tmp/streams.html || true
-          curl -sSL -A "$UA" -H "Accept-Language: en-US,en;q=0.9" -b "CONSENT=YES+cb.20210328-17-p0.en+FX+999" "https://www.youtube.com/@BBCNewsBurmese/videos" -o /tmp/videos.html || true
+          # Fetch latest video from @BBCNewsBurmese/videos and /streams without downloading media
+          VID_JSON=$(yt-dlp --flat-playlist --playlist-end 1 -J "https://www.youtube.com/@BBCNewsBurmese/videos" 2>/dev/null || echo "{}")
+          STR_JSON=$(yt-dlp --flat-playlist --playlist-end 1 -J "https://www.youtube.com/@BBCNewsBurmese/streams" 2>/dev/null || echo "{}")
+
+          export VID_JSON STR_JSON
 
           PARSED=$(python3 - << 'EOF'
-          import os, re, json, xml.etree.ElementTree as ET
+          import os, json
           from datetime import datetime, timezone
 
           candidates = []
-
-          def read_file(path):
-              if not os.path.exists(path):
-                  return ""
-              with open(path, "r", encoding="utf-8", errors="ignore") as f:
-                  return f.read()
-
-          def parse_rss(path, source_name):
-              xml_str = read_file(path)
-              if not xml_str or "<entry>" not in xml_str:
-                  return
+          for raw_env, src in [("VID_JSON", "videos"), ("STR_JSON", "streams")]:
               try:
-                  root = ET.fromstring(xml_str)
-                  ns = {"atom": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/schemas/2015"}
-                  for entry in root.findall("atom:entry", ns)[:3]:
-                      vid = entry.findtext("yt:videoId", default="", namespaces=ns).strip()
-                      title = entry.findtext("atom:title", default="", namespaces=ns).strip()
-                      pub = entry.findtext("atom:published", default="", namespaces=ns).strip()
-                      if vid and title and pub:
-                          ts = datetime.fromisoformat(pub.replace("Z", "+00:00")).timestamp()
-                          candidates.append((ts, vid, title, pub, source_name))
+                  data = json.loads(os.environ.get(raw_env, "{}"))
+                  entries = data.get("entries") or []
+                  if entries:
+                      e = entries[0]
+                      vid = (e.get("id") or "").strip()
+                      title = (e.get("title") or "").strip()
+                      ts = e.get("timestamp") or e.get("release_timestamp") or 0
+                      if vid and title:
+                          candidates.append((ts, vid, title, src))
               except Exception:
                   pass
-
-          parse_rss("/tmp/playlist.xml", "uploads_playlist")
-          parse_rss("/tmp/channel.xml", "channel_rss")
-
-          def parse_html(path, source_name):
-              html = read_file(path)
-              if not html:
-                  return
-              m = re.search(r'"videoRenderer":\{"videoId":"([a-zA-Z0-9_-]{11})".*?"title":\{"runs":\[\{"text":"(.*?)"\}', html)
-              if m:
-                  vid = m.group(1)
-                  title = json.loads(f'"{m.group(2)}"')
-                  now_iso = datetime.now(timezone.utc).isoformat()
-                  if not any(c[1] == vid for c in candidates):
-                      candidates.append((datetime.now(timezone.utc).timestamp(), vid, title, now_iso, source_name))
-
-          parse_html("/tmp/streams.html", "streams_tab")
-          parse_html("/tmp/videos.html", "videos_tab")
 
           if not candidates:
               exit(0)
 
-          candidates.sort(key=lambda x: x[0], reverse=True)
+          # Prefer highest timestamp; if timestamps are 0, prefer 'videos' tab first
+          candidates.sort(key=lambda x: (x[0], 1 if x[3] == "videos" else 0), reverse=True)
           best = candidates[0]
-          print(f"{best[1]}\t{best[3]}\t{best[4]}\t{best[2]}")
+          pub_iso = datetime.fromtimestamp(best[0], tz=timezone.utc).isoformat() if best[0] else datetime.now(timezone.utc).isoformat()
+          print(f"{best[1]}\t{pub_iso}\t{best[3]}\t{best[2]}")
           EOF
           )
 
@@ -89,7 +62,7 @@ jobs:
           VIDEO_TITLE=$(printf '%s' "$PARSED" | cut -f4-)
 
           if [ -z "$VIDEO_ID" ] || [ -z "$VIDEO_TITLE" ]; then
-            echo "Could not resolve latest BBC video."
+            echo "Could not resolve latest BBC video via yt-dlp."
             exit 1
           fi
 
