@@ -1,4 +1,4 @@
-name: Sync BBC & Myitkyina Latest Videos
+name: Sync BBC, Myitkyina & VOM Latest Videos
 
 on:
   schedule:
@@ -12,7 +12,7 @@ jobs:
   sync-bbc-video:
     runs-on: ubuntu-latest
     steps:
-      - name: Fetch BBC Burmese & Myitkyina News Journal Latest Videos via yt-dlp
+      - name: Fetch Latest Videos via yt-dlp
         env:
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
@@ -123,3 +123,4 @@ jobs:
 
           sync_channel "bbc" "@BBCNewsBurmese" "BBC News မြန်မာ — နောက်ဆုံးရ ရုပ်သံသတင်း"
           sync_channel "mnj" "@MyitkyinaNewsJournal" "Myitkyina News Journal — နောက်ဆုံးရ ရုပ်သံသတင်း"
+          sync_channel "vom" "@VoiceOfMyanmar" "Voice Of Myanmar — နောက်ဆုံးရ ရုပ်သံသတင်း"
