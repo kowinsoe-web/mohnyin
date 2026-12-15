@@ -2,130 +2,121 @@ name: Sync BBC Burmese Latest Video
 
 on:
   schedule:
-    - cron: "*/20 * * * *"
+    - cron: '*/20 * * * *'
   workflow_dispatch:
-
-permissions:
-  contents: read
+  push:
+    paths:
+      - '.github/workflows/sync-bbc-video.yml'
 
 jobs:
   sync-bbc-video:
     runs-on: ubuntu-latest
-    env:
-      SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-      SUPABASE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
     steps:
-      - name: Fetch BBC Burmese Latest Video & Update Supabase
+      - name: Fetch BBC Burmese Latest Video via Direct Channel Scrape + RSS Fallback
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          # Fetch @BBCNewsBurmese with consent cookie via built-in curl to extract exact channelId
-          CHANNEL_ID=$(curl -sL -H "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64)" -H "Cookie: CONSENT=YES+cb.20210328-17-p0.en+FX+999" "https://www.youtube.com/@BBCNewsBurmese" | grep -oE '"(externalId|channelId)":"UC[a-zA-Z0-9_-]{22}"' | head -n 1 | grep -oE 'UC[a-zA-Z0-9_-]{22}')
-          echo "Resolved Channel ID: $CHANNEL_ID"
-          export CHANNEL_ID
+          python3 - << 'EOF'
+          import os, re, json, urllib.request, xml.etree.ElementTree as ET
+          from datetime import datetime, timezone
 
-          node -e '
-          const https = require("https");
-
-          if (!process.env.SUPABASE_URL || !process.env.SUPABASE_KEY) {
-            throw new Error("Missing VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_KEY");
+          headers = {
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+              "Accept-Language": "en-US,en;q=0.9",
+              "Cookie": "CONSENT=YES+cb.20210328-17-p0.en+FX+999"
           }
 
-          const channelId = (process.env.CHANNEL_ID || "").trim();
-          if (!channelId) {
-            throw new Error("Failed to resolve @BBCNewsBurmese channelId");
+          video_id = ""
+          title = ""
+          published = datetime.now(timezone.utc).isoformat()
+
+          # 1. Primary: Fetch directly from @BBCNewsBurmese/videos (Zero RSS delay)
+          try:
+              req = urllib.request.Request("https://www.youtube.com/@BBCNewsBurmese/videos", headers=headers)
+              html = urllib.request.urlopen(req, timeout=20).read().decode("utf-8", errors="ignore")
+              m = re.search(r'"videoRenderer":\{"videoId":"([a-zA-Z0-9_-]{11})".*?"title":\{"runs":\[\{"text":"(.*?)"\}', html)
+              if m:
+                  video_id = m.group(1)
+                  title = json.loads(f'"{m.group(2)}"')
+                  print(f"Direct channel page matched: {video_id} - {title}")
+          except Exception as e:
+              print(f"Direct scrape warning: {e}")
+
+          # 2. Fallback: YouTube RSS feed if direct scrape fails
+          if not video_id:
+              channel_id = "UCd9maKo3B6jX8pCPzLa2hvA"
+              rss_url = f"https://www.youtube.com/feeds/videos.xml?channel_id={channel_id}"
+              req = urllib.request.Request(rss_url, headers=headers)
+              xml_data = urllib.request.urlopen(req, timeout=20).read()
+              root = ET.fromstring(xml_data)
+              ns = {
+                  "atom": "http://www.w3.org/2005/Atom",
+                  "yt": "http://www.youtube.com/xml/schemas/2015"
+              }
+              entry = root.find("atom:entry", ns)
+              if entry is not None:
+                  vid_el = entry.find("yt:videoId", ns)
+                  title_el = entry.find("atom:title", ns)
+                  pub_el = entry.find("atom:published", ns)
+                  video_id = vid_el.text.strip() if vid_el is not None else ""
+                  title = title_el.text.strip() if title_el is not None else ""
+                  if pub_el is not None and pub_el.text:
+                      published = pub_el.text.strip()
+                  print(f"RSS fallback matched: {video_id} - {title}")
+
+          if not video_id or not title:
+              print("Could not resolve latest BBC video.")
+              exit(1)
+
+          watch_url = f"https://www.youtube.com/watch?v={video_id}"
+          thumb_url = f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg"
+
+          supa_url = os.environ["SUPABASE_URL"].rstrip("/")
+          supa_key = os.environ["SUPABASE_ANON_KEY"]
+          api_headers = {
+              "apikey": supa_key,
+              "Authorization": f"Bearer {supa_key}",
+              "Content-Type": "application/json",
+              "Prefer": "return=minimal"
           }
 
-          const baseUrl = process.env.SUPABASE_URL.replace(/\/+$/, "");
-          const apiKey = process.env.SUPABASE_KEY;
-          const isNewPubKey = apiKey.startsWith("sb_publishable_");
+          # Check existing BBC record
+          check_req = urllib.request.Request(
+              f"{supa_url}/rest/v1/update_news?title_color=eq.bbc&select=id,website_url",
+              headers=api_headers
+          )
+          existing = json.loads(urllib.request.urlopen(check_req, timeout=15).read().decode("utf-8"))
+          if len(existing) == 1 and existing[0].get("website_url") == watch_url:
+              print(f"Latest BBC video already up-to-date: {video_id}")
+              exit(0)
 
-          function supabaseHeaders(extra = {}) {
-            const h = { apikey: apiKey, ...extra };
-            if (!isNewPubKey) h.Authorization = `Bearer ${apiKey}`;
-            return h;
-          }
+          # Delete older BBC entries
+          del_req = urllib.request.Request(
+              f"{supa_url}/rest/v1/update_news?title_color=eq.bbc",
+              headers=api_headers,
+              method="DELETE"
+          )
+          urllib.request.urlopen(del_req, timeout=15)
 
-          function fetchText(url) {
-            return new Promise((resolve, reject) => {
-              https.get(url, {
-                headers: { "User-Agent": "Mozilla/5.0" }
-              }, (res) => {
-                let data = "";
-                res.on("data", (chunk) => data += chunk);
-                res.on("end", () => resolve(data));
-              }).on("error", reject);
-            });
-          }
+          # Insert the single latest BBC video
+          payload = json.dumps({
+              "title": title,
+              "title_color": "bbc",
+              "content": "BBC News မြန်မာ — နောက်ဆုံးရ ရုပ်သံသတင်း",
+              "website_url": watch_url,
+              "audio_url": thumb_url,
+              "sort_order": 0,
+              "is_visible": True,
+              "created_at": published
+          }).encode("utf-8")
 
-          function decodeXml(str) {
-            return str
-              .replace(/&amp;/g, "&")
-              .replace(/&quot;/g, "\"")
-              .replace(/&apos;/g, "\x27")
-              .replace(/&lt;/g, "<")
-              .replace(/&gt;/g, ">")
-              .trim();
-          }
-
-          (async () => {
-            // Fetch official YouTube RSS feed (no bot/cookie blocks)
-            const rssXml = await fetchText(`https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`);
-            const firstEntry = rssXml.match(/<entry>([\s\S]*?)<\/entry>/i);
-            if (!firstEntry) {
-              throw new Error("No video entry found in RSS feed");
-            }
-
-            const entryXml = firstEntry[1];
-            const vidMatch = entryXml.match(/<yt:videoId>([^<]+)<\/yt:videoId>/i);
-            const titleMatch = entryXml.match(/<title>([\s\S]*?)<\/title>/i);
-            const descMatch = entryXml.match(/<media:description>([\s\S]*?)<\/media:description>/i);
-
-            if (!vidMatch || !titleMatch) {
-              throw new Error("Missing videoId or title in RSS entry");
-            }
-
-            const videoId = vidMatch[1].trim();
-            const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
-            const title = decodeXml(titleMatch[1]);
-            const content = descMatch ? decodeXml(descMatch[1]).slice(0, 600) : title;
-
-            console.log("Latest BBC Video:", videoId, title);
-
-            // Check if this exact latest video is already saved
-            const checkRes = await fetch(
-              `${baseUrl}/rest/v1/update_news?title_color=eq.bbc&select=id,website_url`,
-              { headers: supabaseHeaders() }
-            );
-            const existing = await checkRes.json();
-
-            if (Array.isArray(existing) && existing.length > 0 && existing[0].website_url === videoUrl) {
-              console.log("Latest BBC video already up-to-date:", videoId);
-              return;
-            }
-
-            // Remove older BBC entries so ONLY the single latest video remains
-            await fetch(`${baseUrl}/rest/v1/update_news?title_color=eq.bbc`, {
-              method: "DELETE",
-              headers: supabaseHeaders(),
-            });
-
-            // Insert the single latest video
-            const insertRes = await fetch(`${baseUrl}/rest/v1/update_news`, {
-              method: "POST",
-              headers: supabaseHeaders({
-                "Content-Type": "application/json",
-                Prefer: "return=minimal",
-              }),
-              body: JSON.stringify({
-                title,
-                title_color: "bbc",
-                content,
-                website_url: videoUrl,
-                audio_url: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
-                sort_order: 0,
-                is_visible: true,
-              }),
-            });
-
-            console.log("Updated BBC latest video:", insertRes.status, await insertRes.text());
-          })();
-          '
+          ins_req = urllib.request.Request(
+              f"{supa_url}/rest/v1/update_news",
+              data=payload,
+              headers=api_headers,
+              method="POST"
+          )
+          urllib.request.urlopen(ins_req, timeout=15)
+          print(f"Inserted latest BBC video: {video_id} - {title}")
+          EOF
