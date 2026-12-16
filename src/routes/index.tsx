@@ -120,6 +120,7 @@ const DEFAULT_TOWN_ORDER = [
   "ဖားကန့်",
   "ဟိုပင်",
   "မိုးညှင်း",
+  "ဗန်းမော်",
 ];
 
 const BREAKING_CACHE_KEY = "update-news-items-v2";
@@ -467,7 +468,7 @@ function Home() {
   const [travelPosts, setTravelPosts] = useState<TravelGuidePost[]>(
     () => readCache<TravelGuidePost[]>(TRAVEL_GUIDE_CACHE_KEY) ?? []
   );
-  const [selectedTown, setSelectedTown] = useState<string>(DEFAULT_TOWN_ORDER[0]);
+  const [selectedTown, setSelectedTown] = useState<string | null>(null);
   const [activeTravelModal, setActiveTravelModal] = useState<TravelGuidePost | null>(null);
   const [openNewsId, setOpenNewsId] = useState<string | null>(null);
   const [selectedMonth, setSelectedMonth] = useState<string>("latest");
@@ -634,13 +635,8 @@ function Home() {
     return Array.from(allTowns);
   }, [effectiveTravelPosts]);
 
-  useEffect(() => {
-    if (townTabs.length > 0 && !townTabs.includes(selectedTown)) {
-      setSelectedTown(townTabs[0]);
-    }
-  }, [townTabs, selectedTown]);
-
   const filteredTravelPosts = useMemo(() => {
+    if (!selectedTown) return [];
     return effectiveTravelPosts.filter((p) => p.town === selectedTown);
   }, [effectiveTravelPosts, selectedTown]);
 
@@ -1168,89 +1164,120 @@ function Home() {
           ) : null}
         </section>
 
-        {/* 9. လမ်းညွှန် & ကြော်ငြာ (Emerald Theme + မြို့နာမည်သီးသန့် Filter + ၂ ကွက်တွဲ / ၃ ကွက်တွဲ + Modal) */}
-        {effectiveTravelPosts.length > 0 ? (
-          <section className="space-y-3 pt-2">
-            <div className="flex items-center justify-between px-1">
-              <div className="flex items-center gap-2">
-                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-xs">
-                  <Compass className="size-3.5" />
-                </span>
-                <h2 className="text-base sm:text-lg font-extrabold leading-tight text-emerald-800">
-                  လမ်းညွှန် & ကြော်ငြာ
-                </h2>
-              </div>
-              <Link
-                to="/travel"
-                className="flex items-center gap-0.5 text-xs font-extrabold text-emerald-700 hover:underline"
-              >
-                <span>အားလုံးကြည့်ရန်</span>
-                <ChevronRight className="size-3.5" />
-              </Link>
+        {/* 9. လမ်းညွှန် & ကြော်ငြာ (မြို့နာမည် ၂ ကွက်တွဲ Grid နှင့် ထိကြည့်မှ Post များ ပေါ်မည့်ပုံစံ) */}
+        <section className="space-y-3 pt-2">
+          <div className="flex items-center justify-between px-1">
+            <div className="flex items-center gap-2">
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-xs">
+                <Compass className="size-3.5" />
+              </span>
+              <h2 className="text-base sm:text-lg font-extrabold leading-tight text-emerald-800">
+                လမ်းညွှန် & ကြော်ငြာ
+              </h2>
             </div>
+            <Link
+              to="/travel"
+              className="flex items-center gap-0.5 text-xs font-extrabold text-emerald-700 hover:underline"
+            >
+              <span>အားလုံးကြည့်ရန်</span>
+              <ChevronRight className="size-3.5" />
+            </Link>
+          </div>
 
-            {/* မြို့နာမည်သီးသန့် Filter ခလုတ်တန်း */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-              {townTabs.map((town) => {
-                const active = selectedTown === town;
-                return (
-                  <button
-                    key={town}
-                    type="button"
-                    onClick={() => setSelectedTown(town)}
-                    className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-extrabold transition ${
-                      active
-                        ? "bg-emerald-600 text-white shadow-xs"
-                        : "bg-white text-emerald-800 border border-emerald-200 hover:bg-emerald-50"
+          {/* မြို့နာမည်များကို ၂ ကွက်တွဲ (Phone) / ၃ ကွက်တွဲ (Tablet & PC) ဖြင့် ပြသခြင်း */}
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            {townTabs.map((town) => {
+              const active = selectedTown === town;
+              return (
+                <button
+                  key={town}
+                  type="button"
+                  onClick={() => setSelectedTown((prev) => (prev === town ? null : town))}
+                  className={`flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-3 text-left transition active:scale-[0.98] ${
+                    active
+                      ? "border-emerald-600 bg-emerald-600 text-white shadow-sm"
+                      : "border-emerald-200/90 bg-white text-emerald-900 shadow-2xs hover:bg-emerald-50"
+                  }`}
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span
+                      className={`flex size-7 shrink-0 items-center justify-center rounded-full ${
+                        active
+                          ? "bg-white/20 text-white"
+                          : "bg-emerald-100 text-emerald-700"
+                      }`}
+                    >
+                      <MapPin className="size-3.5" />
+                    </span>
+                    <span className="truncate text-sm font-extrabold">{town}</span>
+                  </div>
+                  <ChevronRight
+                    className={`size-4 shrink-0 transition-transform ${
+                      active ? "rotate-90 text-white" : "text-emerald-600"
                     }`}
-                  >
-                    {town}
-                  </button>
-                );
-              })}
+                  />
+                </button>
+              );
+            })}
+          </div>
+
+          {/* မြို့နာမည်ကို ထိ/နှိပ်လိုက်မှသာ ထိုမြို့၏ Post များ ပွင့်လာမည် */}
+          {selectedTown ? (
+            <div className="space-y-2.5 rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-3">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-xs font-extrabold text-emerald-900">
+                  📍 {selectedTown} လမ်းညွှန် & ကြော်ငြာများ
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedTown(null)}
+                  className="rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-slate-600 shadow-2xs hover:bg-slate-100"
+                >
+                  ပိတ်ရန်
+                </button>
+              </div>
+
+              {filteredTravelPosts.length > 0 ? (
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                  {filteredTravelPosts.map((post) => (
+                    <button
+                      key={post.id}
+                      type="button"
+                      onClick={() => setActiveTravelModal(post)}
+                      className="group flex flex-col justify-between rounded-2xl border border-emerald-200/90 bg-white p-3.5 text-left shadow-sm transition active:scale-[0.98] hover:shadow-md"
+                    >
+                      <div>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100/90 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-800">
+                          <MapPin className="size-3 shrink-0" />
+                          <span>{post.town}</span>
+                        </span>
+
+                        <h3 className="mt-2 line-clamp-2 text-sm font-extrabold leading-snug text-slate-900">
+                          {post.title}
+                        </h3>
+
+                        {post.content ? (
+                          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600">
+                            {post.content}
+                          </p>
+                        ) : null}
+                      </div>
+
+                      <div className="mt-3 flex items-center justify-between pt-1 text-xs font-extrabold text-emerald-700">
+                        <span>{post.category}</span>
+                        <ChevronRight className="size-3.5 opacity-80 transition group-hover:translate-x-0.5" />
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-emerald-100 bg-white p-4 text-center text-xs font-semibold text-slate-500">
+                  {selectedTown} မြို့အတွက် လမ်းညွှန် & ကြော်ငြာ မရှိသေးပါ။
+                </div>
+              )}
             </div>
-
-            {/* ၂ ကွက်တွဲ (Phone) / ၃ ကွက်တွဲ (Tablet & PC) */}
-            {filteredTravelPosts.length > 0 ? (
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                {filteredTravelPosts.map((post) => (
-                  <button
-                    key={post.id}
-                    type="button"
-                    onClick={() => setActiveTravelModal(post)}
-                    className="group flex flex-col justify-between rounded-2xl border border-emerald-200/90 bg-gradient-to-b from-emerald-50/80 via-white to-teal-50/50 p-3.5 text-left shadow-sm transition active:scale-[0.98] hover:shadow-md"
-                  >
-                    <div>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100/90 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-800">
-                        <MapPin className="size-3 shrink-0" />
-                        <span>{post.town}</span>
-                      </span>
-
-                      <h3 className="mt-2 line-clamp-2 text-sm font-extrabold leading-snug text-slate-900">
-                        {post.title}
-                      </h3>
-
-                      {post.content ? (
-                        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600">
-                          {post.content}
-                        </p>
-                      ) : null}
-                    </div>
-
-                    <div className="mt-3 flex items-center justify-between pt-1 text-xs font-extrabold text-emerald-700">
-                      <span>{post.category}</span>
-                      <ChevronRight className="size-3.5 opacity-80 transition group-hover:translate-x-0.5" />
-                    </div>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <div className="rounded-2xl border border-emerald-100 bg-white p-4 text-center text-xs font-semibold text-slate-500">
-                {selectedTown} မြို့အတွက် လမ်းညွှန် & ကြော်ငြာ မရှိသေးပါ။
-              </div>
-            )}
-          </section>
-        ) : null}
+          ) : null}
+        </section>
 
         {/* 10. BREAKING NEWS (နောက်ဆုံး ၂၀ ပုဒ် + လအလိုက် မှတ်တမ်း) */}
         {regularBreakingNews.length > 0 ? (
