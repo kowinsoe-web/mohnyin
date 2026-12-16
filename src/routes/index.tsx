@@ -156,6 +156,57 @@ const HEADLINE_CARD_STYLES: Record<
   },
 };
 
+const SERVICE_COLOR_PALETTE = [
+  {
+    circleBg: "bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-blue-200",
+    labelColor: "text-blue-700",
+    pillBg: "bg-blue-50 border-blue-200 text-blue-700",
+    dotBg: "bg-blue-500",
+  },
+  {
+    circleBg: "bg-gradient-to-br from-rose-500 to-pink-600 text-white shadow-rose-200",
+    labelColor: "text-rose-700",
+    pillBg: "bg-rose-50 border-rose-200 text-rose-700",
+    dotBg: "bg-rose-500",
+  },
+  {
+    circleBg: "bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-emerald-200",
+    labelColor: "text-emerald-700",
+    pillBg: "bg-emerald-50 border-emerald-200 text-emerald-700",
+    dotBg: "bg-emerald-500",
+  },
+  {
+    circleBg: "bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-amber-200",
+    labelColor: "text-amber-800",
+    pillBg: "bg-amber-50 border-amber-200 text-amber-800",
+    dotBg: "bg-amber-500",
+  },
+  {
+    circleBg: "bg-gradient-to-br from-purple-500 to-violet-600 text-white shadow-purple-200",
+    labelColor: "text-purple-700",
+    pillBg: "bg-purple-50 border-purple-200 text-purple-700",
+    dotBg: "bg-purple-500",
+  },
+  {
+    circleBg: "bg-gradient-to-br from-cyan-500 to-sky-600 text-white shadow-cyan-200",
+    labelColor: "text-cyan-800",
+    pillBg: "bg-cyan-50 border-cyan-200 text-cyan-800",
+    dotBg: "bg-cyan-500",
+  },
+  {
+    circleBg: "bg-gradient-to-br from-fuchsia-500 to-pink-600 text-white shadow-fuchsia-200",
+    labelColor: "text-fuchsia-700",
+    pillBg: "bg-fuchsia-50 border-fuchsia-200 text-fuchsia-700",
+    dotBg: "bg-fuchsia-500",
+  },
+  {
+    circleBg: "bg-gradient-to-br from-lime-500 to-green-600 text-white shadow-lime-200",
+    labelColor: "text-green-700",
+    pillBg: "bg-lime-50 border-lime-200 text-green-800",
+    dotBg: "bg-green-500",
+  },
+];
+
 function normalizeExternalUrl(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return "";
@@ -875,26 +926,75 @@ function Home() {
           />
         </section>
 
-        {/* 4. Frequent Services 4-Column White Card */}
-        <section className="rounded-2xl bg-white/95 px-3.5 py-4 shadow-sm border border-blue-100/80">
-          <div className="mb-4 flex flex-col items-center">
+        {/* 4. Frequent Services (အရောင်စုံ ဘေးတိုက်ရွေ့လျား Ticker + 4-Column Colorful Icon Grid) */}
+        <section className="overflow-hidden rounded-2xl bg-white/95 px-3.5 py-4 shadow-sm border border-blue-100/80">
+          <style>{`
+            @keyframes servicesMarqueeScroll {
+              0% { transform: translateX(0%); }
+              100% { transform: translateX(-50%); }
+            }
+            .animate-services-marquee {
+              display: flex;
+              width: max-content;
+              animation: servicesMarqueeScroll 26s linear infinite;
+            }
+            .animate-services-marquee:hover,
+            .animate-services-marquee:active {
+              animation-play-state: paused;
+            }
+          `}</style>
+
+          <div className="mb-3 flex flex-col items-center">
             <h2 className="text-sm font-extrabold text-slate-800">အသုံးများသော</h2>
-            <span className="mt-1 h-1 w-6 rounded-full bg-[#0d6efd]" />
+            <span className="mt-1 h-1 w-8 rounded-full bg-gradient-to-r from-[#0d6efd] via-purple-600 to-rose-500" />
           </div>
 
+          {/* ဘေးတိုက်ရွေ့လျားနေမည့် အရောင်စုံ ဝန်ဆောင်မှုနာမည်များ */}
+          {filteredItems.length > 0 ? (
+            <div className="relative mb-4 overflow-hidden rounded-xl border border-slate-100 bg-slate-50/80 py-2">
+              <div className="animate-services-marquee gap-2 px-2">
+                {[...filteredItems, ...filteredItems].map((item, idx) => {
+                  const palette =
+                    SERVICE_COLOR_PALETTE[idx % SERVICE_COLOR_PALETTE.length];
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={`${item.key}-marquee-${idx}`}
+                      to={item.to}
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-extrabold shadow-2xs transition active:scale-95 ${palette.pillBg}`}
+                    >
+                      <span
+                        className={`flex size-4 items-center justify-center rounded-full text-white ${palette.dotBg}`}
+                      >
+                        <Icon className="size-2.5" />
+                      </span>
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+
           <div className="grid grid-cols-4 gap-y-5 gap-x-1.5 text-center">
-            {filteredItems.map((item) => {
+            {filteredItems.map((item, idx) => {
               const Icon = item.icon;
+              const palette =
+                SERVICE_COLOR_PALETTE[idx % SERVICE_COLOR_PALETTE.length];
               return (
                 <Link
                   key={item.key}
                   to={item.to}
                   className="group flex flex-col items-center gap-2"
                 >
-                  <div className="flex size-11 items-center justify-center rounded-full bg-[#f0f7ff] text-[#0d6efd] transition group-hover:bg-[#0d6efd] group-hover:text-white group-active:scale-95">
-                    <Icon className="size-5 stroke-[2]" />
+                  <div
+                    className={`flex size-11 items-center justify-center rounded-full shadow-sm transition group-hover:scale-105 group-active:scale-95 ${palette.circleBg}`}
+                  >
+                    <Icon className="size-5 stroke-[2.2]" />
                   </div>
-                  <span className="line-clamp-2 text-[11px] sm:text-xs font-semibold text-slate-700 leading-tight">
+                  <span
+                    className={`line-clamp-2 text-[11px] sm:text-xs font-bold leading-tight ${palette.labelColor}`}
+                  >
                     {item.label}
                   </span>
                 </Link>
