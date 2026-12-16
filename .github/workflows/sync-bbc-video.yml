@@ -182,4 +182,5 @@ jobs:
           sync_channel "mnj" "@MyitkyinaNewsJournal" "Myitkyina News Journal — နောက်ဆုံးရ ရုပ်သံသတင်း"
           sync_channel "vom" "@VoiceOfMyanmar" "Voice Of Myanmar — နောက်ဆုံးရ ရုပ်သံသတင်း"
           sync_channel "tbh" "@TBHLabs" "TBH Labs — နောက်ဆုံးရ ဗီဒီယို"
+          sync_channel "weather" "@studiodmh9534" "မိုးလေဝသ — နောက်ဆုံးရ သတင်း"
           sync_tiktok
