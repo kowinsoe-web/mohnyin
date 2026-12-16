@@ -90,7 +90,7 @@ const LATEST_FB_POST_PLUGIN_SRC = `https://www.facebook.com/plugins/page.php?hre
   LATEST_FB_POST_PAGE_URL
 )}&tabs=timeline&width=500&height=380&small_header=true&adapt_container_width=true&hide_cover=true&show_facepile=false`;
 
-const WEATHER_FB_PAGE_URL = "https://www.facebook.com/dmh.gov.mm";
+const WEATHER_FB_PAGE_URL = "https://www.facebook.com/dmhmyanmar";
 const WEATHER_FB_PLUGIN_SRC = `https://www.facebook.com/plugins/page.php?href=${encodeURIComponent(
   WEATHER_FB_PAGE_URL
 )}&tabs=timeline&width=500&height=380&small_header=true&adapt_container_width=true&hide_cover=true&show_facepile=false`;
@@ -1206,18 +1206,32 @@ function Home() {
           {showWeatherFbEmbed ? (
             <div className="bg-slate-50 p-2">
               {hydrated && online ? (
-                <div className="flex justify-center overflow-hidden rounded-xl bg-white">
+                <div className="relative flex min-h-[220px] flex-col items-center justify-center overflow-hidden rounded-xl bg-white">
                   <iframe
                     title="မိုးလေဝသ Facebook Page"
                     src={WEATHER_FB_PLUGIN_SRC}
                     width="500"
                     height="380"
-                    className="w-full max-w-[500px] border-0"
+                    className="relative z-10 w-full max-w-[500px] border-0"
                     scrolling="no"
                     frameBorder="0"
                     allowFullScreen
                     allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
                   />
+                  <div className="pointer-events-auto absolute inset-0 flex flex-col items-center justify-center gap-2.5 p-4 text-center">
+                    <p className="text-xs font-bold text-slate-600">
+                      မိုးလေဝသနှင့်ဇလဗေဒညွှန်ကြားမှုဦးစီးဌာန၏ နောက်ဆုံးရ သတင်းများကို Facebook တွင် တိုက်ရိုက် ဖတ်ရှုနိုင်ပါသည်။
+                    </p>
+                    <a
+                      href="https://www.facebook.com/share/1SsAyDh4tb/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#1877f2] px-4 py-2 text-xs font-extrabold text-white shadow-sm"
+                    >
+                      <span>Facebook တွင် ဖွင့်ကြည့်ရန်</span>
+                      <ExternalLink className="size-3.5" />
+                    </a>
+                  </div>
                 </div>
               ) : (
                 <p className="py-4 text-center text-xs text-slate-600">
