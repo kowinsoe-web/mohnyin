@@ -90,8 +90,8 @@ const LATEST_FB_POST_PLUGIN_SRC = `https://www.facebook.com/plugins/page.php?hre
   LATEST_FB_POST_PAGE_URL
 )}&tabs=timeline&width=500&height=380&small_header=true&adapt_container_width=true&hide_cover=true&show_facepile=false`;
 
-const MOT_WEATHER_URL = "https://mot.gov.mm/my/news/weather";
-const WEATHER_CACHE_KEY = "mot-weather-latest-v1";
+const MOT_WEATHER_URL = "https://www.moezala.gov.mm";
+const WEATHER_CACHE_KEY = "moezala-weather-latest-v1";
 
 type MotWeatherPost = {
   title: string;
@@ -552,20 +552,23 @@ function Home() {
             const href = (a.getAttribute("href") ?? "").trim();
             if (!href || href.startsWith("#") || href.startsWith("javascript:")) continue;
 
-            const isWeatherItem =
-              (href.includes("/news/") || href.includes("/weather")) &&
-              !href.endsWith("/news/weather");
-            if (!isWeatherItem) continue;
-
             const fullUrl = href.startsWith("http")
               ? href
-              : `https://mot.gov.mm${href.startsWith("/") ? "" : "/"}${href}`;
+              : `https://www.moezala.gov.mm${href.startsWith("/") ? "" : "/"}${href}`;
+
+            if (!fullUrl.includes("moezala.gov.mm")) continue;
+            if (
+              fullUrl === "https://www.moezala.gov.mm" ||
+              fullUrl === "https://www.moezala.gov.mm/"
+            ) {
+              continue;
+            }
             if (seen.has(fullUrl)) continue;
 
             const container = a.closest("article, .views-row, .node, li, tr, .card, div");
             const rawTitle = (
               a.getAttribute("title") ||
-              container?.querySelector("h1, h2, h3, h4, .title")?.textContent ||
+              container?.querySelector("h1, h2, h3, h4, .title, .field-content")?.textContent ||
               a.textContent ||
               ""
             )
@@ -573,8 +576,8 @@ function Home() {
               .trim();
 
             if (
-              rawTitle.length < 8 ||
-              ["ဆက်လက်ဖတ်ရှုရန်", "Read more", "မိုးလေဝသ"].includes(rawTitle)
+              rawTitle.length < 10 ||
+              ["ဆက်လက်ဖတ်ရှုရန်", "Read more", "ပင်မစာမျက်နှာ", "Home"].includes(rawTitle)
             ) {
               continue;
             }
@@ -1303,7 +1306,7 @@ function Home() {
           ) : null}
         </section>
 
-        {/* 8.5 မိုးလေဝသ Card (mot.gov.mm/my/news/weather မှ နောက်ဆုံးရ Post) */}
+        {/* 8.5 မိုးလေဝသ Card (moezala.gov.mm မှ နောက်ဆုံးရ Post) */}
         <section className="overflow-hidden rounded-2xl border border-sky-200/90 bg-white shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2.5 bg-gradient-to-r from-sky-50 via-cyan-50/70 to-blue-50/60 px-4 py-3 border-b border-sky-100">
             <div className="flex items-center gap-2.5">
@@ -1315,7 +1318,7 @@ function Home() {
                   မိုးလေဝသ
                 </h2>
                 <p className="text-[11px] font-semibold text-sky-700">
-                  mot.gov.mm · နောက်ဆုံးရ မိုးလေဝသသတင်း
+                  moezala.gov.mm · နောက်ဆုံးရ မိုးလေဝသသတင်း
                 </p>
               </div>
             </div>
