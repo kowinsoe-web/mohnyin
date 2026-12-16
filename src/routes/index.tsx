@@ -99,6 +99,9 @@ const MOEZALA_WEB_URL = "https://www.moezala.gov.mm";
 const WEATHER_YT_CHANNEL_URL = "https://www.youtube.com/@studiodmh9534/videos";
 const WEATHER_CACHE_KEY = "dmh-weather-latest-yt-v2";
 
+const CNI_YT_CHANNEL_URL = "https://www.youtube.com/@CNITVChannel/videos";
+const CNI_CACHE_KEY = "cni-tv-latest-yt-v1";
+
 type WeatherVideoItem = {
   title: string;
   date: string;
@@ -507,6 +510,10 @@ function Home() {
   const [playingMrtv4, setPlayingMrtv4] = useState(false);
   const [mrtv4Expanded, setMrtv4Expanded] = useState(false);
   const [playingBbcVideoId, setPlayingBbcVideoId] = useState<string | null>(null);
+  const [playingCniVideoId, setPlayingCniVideoId] = useState<string | null>(null);
+  const [fallbackCniVideo, setFallbackCniVideo] = useState<WeatherVideoItem | null>(
+    () => readCache<WeatherVideoItem>(CNI_CACHE_KEY) ?? null
+  );
   const [playingMnjVideoId, setPlayingMnjVideoId] = useState<string | null>(null);
   const [playingVomVideoId, setPlayingVomVideoId] = useState<string | null>(null);
   const [playingTbhVideoId, setPlayingTbhVideoId] = useState<string | null>(null);
@@ -602,9 +609,57 @@ function Home() {
     }
   }, []);
 
+  const loadCniChannelVideo = useCallback(async () => {
+    try {
+      const proxies = [
+        `https://api.allorigins.win/raw?url=${encodeURIComponent(CNI_YT_CHANNEL_URL)}`,
+        `https://corsproxy.io/?${encodeURIComponent(CNI_YT_CHANNEL_URL)}`,
+      ];
+
+      for (const proxyUrl of proxies) {
+        try {
+          const res = await fetch(proxyUrl);
+          if (!res.ok) continue;
+          const html = await res.text();
+          if (!html || html.length < 500) continue;
+
+          const vidMatch = html.match(/"videoId":"([a-zA-Z0-9_-]{11})"/);
+          if (vidMatch?.[1]) {
+            const vid = vidMatch[1];
+            const titleMatch = html.match(
+              new RegExp(
+                `"videoId":"${vid}".*?"title":\\{"runs":\\[\\{"text":"([^"]+)"`,
+                "s"
+              )
+            );
+            const rawTitle = titleMatch?.[1]
+              ? titleMatch[1].replace(/\\u0026/g, "&")
+              : "CNI TV Channel · နောက်ဆုံးရ သတင်းဗီဒီယို";
+
+            const item: WeatherVideoItem = {
+              title: rawTitle,
+              date: "",
+              url: `https://www.youtube.com/watch?v=${vid}`,
+              videoId: vid,
+              thumbnail: `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`,
+            };
+            setFallbackCniVideo(item);
+            writeCache(CNI_CACHE_KEY, item);
+            return;
+          }
+        } catch {
+          // Try next proxy
+        }
+      }
+    } catch {
+      // Keep cache
+    }
+  }, []);
+
   useEffect(() => {
     void loadWeatherVideo();
-  }, [loadWeatherVideo]);
+    void loadCniChannelVideo();
+  }, [loadWeatherVideo, loadCniChannelVideo]);
 
   const loadTravelPosts = useCallback(async () => {
     const candidateTables = [
@@ -711,6 +766,7 @@ function Home() {
         void loadBreakingNews();
         void loadTravelPosts();
         void loadWeatherVideo();
+        void loadCniChannelVideo();
       }
     };
     const timer = setInterval(tick, 45_000);
@@ -727,7 +783,7 @@ function Home() {
       window.removeEventListener("online", onFocus);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [refresh, loadBreakingNews, loadTravelPosts, loadWeatherVideo]);
+  }, [refresh, loadBreakingNews, loadTravelPosts, loadWeatherVideo, loadCniChannelVideo]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -772,6 +828,25 @@ function Home() {
     return breakingNews.find((item) => item.title_color === "bbc") ?? null;
   }, [breakingNews]);
 
+  const latestCniVideo = useMemo(() => {
+    const fromDb = breakingNews.find((item) => item.title_color === "cni") ?? null;
+    if (fromDb) return fromDb;
+    if (fallbackCniVideo) {
+      return {
+        id: "cni-channel-latest",
+        title: fallbackCniVideo.title,
+        title_color: "cni",
+        content: "",
+        website_url: fallbackCniVideo.url,
+        audio_url: fallbackCniVideo.thumbnail,
+        sort_order: 0,
+        is_visible: true,
+        created_at: fallbackCniVideo.date,
+      } satisfies BreakingNewsItem;
+    }
+    return null;
+  }, [breakingNews, fallbackCniVideo]);
+
   const latestMnjVideo = useMemo(() => {
     return breakingNews.find((item) => item.title_color === "mnj") ?? null;
   }, [breakingNews]);
@@ -791,6 +866,10 @@ function Home() {
   const bbcYouTubeId = useMemo(() => {
     return latestBbcVideo ? extractYouTubeId(latestBbcVideo.website_url) : "";
   }, [latestBbcVideo]);
+
+  const cniYouTubeId = useMemo(() => {
+    return latestCniVideo ? extractYouTubeId(latestCniVideo.website_url) : "";
+  }, [latestCniVideo]);
 
   const mnjYouTubeId = useMemo(() => {
     return latestMnjVideo ? extractYouTubeId(latestMnjVideo.website_url) : "";
@@ -812,6 +891,7 @@ function Home() {
     return breakingNews.filter(
       (item) =>
         item.title_color !== "bbc" &&
+        item.title_color !== "cni" &&
         item.title_color !== "mnj" &&
         item.title_color !== "vom" &&
         item.title_color !== "tbh" &&
@@ -993,6 +1073,7 @@ function Home() {
                 void loadBreakingNews();
                 void loadTravelPosts();
                 void loadWeatherVideo();
+                void loadCniChannelVideo();
               }}
               disabled={loading}
               className="flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-medium hover:bg-white/25 transition"
@@ -1738,7 +1819,7 @@ function Home() {
           </section>
         ) : null}
 
-        {/* 11. BBC News မြန်မာ */}
+        {/* 11. BBC News မြန်မာ (Header မပါဘဲ ကျစ်ကျစ်လျစ်လျစ် ပြသခြင်း) */}
         {latestBbcVideo ? (
           <section className="overflow-hidden rounded-2xl border border-red-200/90 bg-white shadow-sm">
             <div className="p-3 space-y-2.5">
@@ -1813,7 +1894,82 @@ function Home() {
           </section>
         ) : null}
 
-        {/* 12. Myitkyina News Journal */}
+        {/* 11.5 CNI TV Channel (@CNITVChannel — BBC YouTube အောက်တွင် ပြသခြင်း) */}
+        {latestCniVideo ? (
+          <section className="overflow-hidden rounded-2xl border border-rose-200/90 bg-white shadow-sm">
+            <div className="p-3 space-y-2.5">
+              {cniYouTubeId && playingCniVideoId === cniYouTubeId ? (
+                <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black shadow-inner">
+                  <iframe
+                    title={latestCniVideo.title}
+                    src={`https://www.youtube.com/embed/${cniYouTubeId}?autoplay=1&rel=0`}
+                    className="h-full w-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowFullScreen
+                  />
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (cniYouTubeId) {
+                      setPlayingCniVideoId(cniYouTubeId);
+                    } else {
+                      const target = normalizeExternalUrl(latestCniVideo.website_url);
+                      if (target) window.open(target, "_blank", "noopener,noreferrer");
+                    }
+                  }}
+                  className="group relative block aspect-video w-full overflow-hidden rounded-xl bg-slate-900 shadow-xs focus:outline-none"
+                >
+                  <img
+                    src={
+                      latestCniVideo.audio_url?.trim() ||
+                      (cniYouTubeId ? `https://i.ytimg.com/vi/${cniYouTubeId}/hqdefault.jpg` : "")
+                    }
+                    alt={latestCniVideo.title}
+                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105 group-hover:opacity-90"
+                  />
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/25 transition group-hover:bg-black/35">
+                    <div className="flex size-14 items-center justify-center rounded-full bg-[#ff0000] text-white shadow-lg transition group-hover:scale-110">
+                      <Play className="ml-0.5 size-7 fill-white" />
+                    </div>
+                  </div>
+                  <span className="absolute top-2.5 left-2.5 rounded-md bg-[#d90429]/95 px-2 py-0.5 text-[11px] font-extrabold text-white">
+                    CNI TV Channel
+                  </span>
+                  <span className="absolute bottom-2.5 right-2.5 rounded-md bg-black/75 px-2 py-0.5 text-[11px] font-bold text-white">
+                    နှိပ်၍ ဖွင့်ကြည့်ရန်
+                  </span>
+                </button>
+              )}
+
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h3 className="line-clamp-3 text-sm sm:text-base font-extrabold leading-snug text-slate-900">
+                    {latestCniVideo.title}
+                  </h3>
+                  {latestCniVideo.created_at ? (
+                    <p className="mt-1 text-[11px] font-semibold text-slate-500">
+                      {formatShortMmDate(latestCniVideo.created_at) || latestCniVideo.created_at}
+                    </p>
+                  ) : null}
+                </div>
+                <a
+                  href={normalizeExternalUrl(latestCniVideo.website_url)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="YouTube တွင်ကြည့်ရန်"
+                  className="flex shrink-0 items-center gap-1 rounded-full bg-[#d90429] px-3 py-1.5 text-[11px] font-bold text-white shadow-xs hover:opacity-95"
+                >
+                  <span>YouTube</span>
+                  <ExternalLink className="size-3" />
+                </a>
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {/* 12. Myitkyina News Journal (BBC / CNI အောက်တွင် ကျစ်ကျစ်လျစ်လျစ် ပြသခြင်း) */}
         {latestMnjVideo ? (
           <section className="overflow-hidden rounded-2xl border border-emerald-200/90 bg-white shadow-sm">
             <div className="p-3 space-y-2.5">
