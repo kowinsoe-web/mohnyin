@@ -467,7 +467,7 @@ function Home() {
   const [travelPosts, setTravelPosts] = useState<TravelGuidePost[]>(
     () => readCache<TravelGuidePost[]>(TRAVEL_GUIDE_CACHE_KEY) ?? []
   );
-  const [selectedTown, setSelectedTown] = useState<string>("အားလုံး");
+  const [selectedTown, setSelectedTown] = useState<string>(DEFAULT_TOWN_ORDER[0]);
   const [activeTravelModal, setActiveTravelModal] = useState<TravelGuidePost | null>(null);
   const [openNewsId, setOpenNewsId] = useState<string | null>(null);
   const [selectedMonth, setSelectedMonth] = useState<string>("latest");
@@ -631,11 +631,16 @@ function Home() {
     for (const p of effectiveTravelPosts) {
       if (p.town) allTowns.add(p.town);
     }
-    return ["အားလုံး", ...Array.from(allTowns)];
+    return Array.from(allTowns);
   }, [effectiveTravelPosts]);
 
+  useEffect(() => {
+    if (townTabs.length > 0 && !townTabs.includes(selectedTown)) {
+      setSelectedTown(townTabs[0]);
+    }
+  }, [townTabs, selectedTown]);
+
   const filteredTravelPosts = useMemo(() => {
-    if (selectedTown === "အားလုံး") return effectiveTravelPosts;
     return effectiveTravelPosts.filter((p) => p.town === selectedTown);
   }, [effectiveTravelPosts, selectedTown]);
 
@@ -1163,7 +1168,7 @@ function Home() {
           ) : null}
         </section>
 
-        {/* 9. လမ်းညွှန် & ကြော်ငြာ (Emerald Theme + မြို့ခွဲ Filter + ၂ ကွက်တွဲ / ၃ ကွက်တွဲ + Modal) */}
+        {/* 9. လမ်းညွှန် & ကြော်ငြာ (Emerald Theme + မြို့နာမည်သီးသန့် Filter + ၂ ကွက်တွဲ / ၃ ကွက်တွဲ + Modal) */}
         {effectiveTravelPosts.length > 0 ? (
           <section className="space-y-3 pt-2">
             <div className="flex items-center justify-between px-1">
@@ -1184,14 +1189,10 @@ function Home() {
               </Link>
             </div>
 
-            {/* မြို့ခွဲ Filter ခလုတ်တန်း */}
+            {/* မြို့နာမည်သီးသန့် Filter ခလုတ်တန်း */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
               {townTabs.map((town) => {
                 const active = selectedTown === town;
-                const count =
-                  town === "အားလုံး"
-                    ? effectiveTravelPosts.length
-                    : effectiveTravelPosts.filter((p) => p.town === town).length;
                 return (
                   <button
                     key={town}
@@ -1203,7 +1204,7 @@ function Home() {
                         : "bg-white text-emerald-800 border border-emerald-200 hover:bg-emerald-50"
                     }`}
                   >
-                    {town} ({mmNum(String(count))})
+                    {town}
                   </button>
                 );
               })}
