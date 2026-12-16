@@ -1,5 +1,5 @@
 export const TRAVEL_TEXT_LIMIT = 1000;
-export const TRAVEL_TOWNS = ["မြစ်ကြီးနား", "မိုးကောင်း", "ဖားကန့်", "ဟိုပင်", "မိုးညှင်း"] as const;
+export const TRAVEL_TOWNS = ["မြစ်ကြီးနား", "မိုးကောင်း", "ဖားကန့်", "ဟိုပင်", "မိုးညှင်း", "ဗန်းမော်"] as const;
 export const OTHER_TOWN = "အခြား";
 export const townOf = (post: { town?: string | null }) => (TRAVEL_TOWNS as readonly string[]).includes(post.town ?? "") ? post.town as string : OTHER_TOWN;
 export type TravelDraft = { town: string; name: string; category: string; description: string; phone: string; viber: string; facebook_url: string };
