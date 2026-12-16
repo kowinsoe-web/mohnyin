@@ -36,6 +36,7 @@ import {
   Compass,
   Play,
   CloudRain,
+  Tv,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -91,6 +92,7 @@ const LATEST_FB_POST_PLUGIN_SRC = `https://www.facebook.com/plugins/page.php?hre
 )}&tabs=timeline&width=500&height=380&small_header=true&adapt_container_width=true&hide_cover=true&show_facepile=false`;
 
 const PADAMYAR_FM_LIVE_URL = "https://padamyarfm.com.mm/";
+const MRTV4_LIVE_URL = "https://www.pyoneplay.com/livetv/01gt74kf63194hkch7pbsp46he";
 
 const MOEZALA_WEB_URL = "https://www.moezala.gov.mm";
 const WEATHER_YT_CHANNEL_URL = "https://www.youtube.com/@studiodmh9534/videos";
@@ -2115,6 +2117,56 @@ function Home() {
             </div>
           </section>
         ) : null}
+
+        {/* 16. MRTV-4 Live (TikTok Post အောက်ဆုံးမှာ ထည့်သွင်းထားသည်) */}
+        <section className="overflow-hidden rounded-2xl border border-indigo-200/90 bg-white shadow-sm">
+          <div className="flex items-center justify-between gap-2.5 bg-gradient-to-r from-indigo-50 via-blue-50/70 to-sky-50/60 px-4 py-3 border-b border-indigo-100">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-blue-700 text-white shadow-xs">
+                <Tv className="size-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-rose-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                    <span className="size-1.5 rounded-full bg-white animate-pulse" />
+                    LIVE
+                  </span>
+                  <h2 className="truncate text-sm sm:text-base font-extrabold text-indigo-950">
+                    MRTV-4 Live
+                  </h2>
+                </div>
+                <p className="truncate text-[11px] font-semibold text-indigo-700">
+                  24-Hour TV Channel · တိုက်ရိုက် ကြည့်ရှုရန်
+                </p>
+              </div>
+            </div>
+
+            <a
+              href={MRTV4_LIVE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-indigo-600 px-3.5 py-1.5 text-xs font-extrabold text-white shadow-xs transition active:scale-95 hover:bg-indigo-700"
+            >
+              <span>ကြည့်ရန်</span>
+              <ExternalLink className="size-3.5" />
+            </a>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 p-3.5">
+            <p className="text-xs font-semibold leading-relaxed text-slate-600">
+              MRTV-4 တိုက်ရိုက် ထုတ်လွှင့်မှုကို ကြည့်ရှုရန် ခလုတ်ကို နှိပ်ပါ။
+            </p>
+            <a
+              href={MRTV4_LIVE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#0d6efd] px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition active:scale-95 hover:bg-[#0b5ed7]"
+            >
+              <Play className="size-3.5 fill-white" />
+              <span>ကြည့်ရန်</span>
+            </a>
+          </div>
+        </section>
       </main>
 
       {/* လမ်းညွှန် & ကြော်ငြာ အသေးစိတ် Popup Modal */}
