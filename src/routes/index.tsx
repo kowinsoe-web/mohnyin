@@ -35,6 +35,7 @@ import {
   Archive,
   Compass,
   Play,
+  CloudRain,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -87,6 +88,11 @@ const GUIDE_FB_PLUGIN_SRC = `https://www.facebook.com/plugins/page.php?href=${en
 const LATEST_FB_POST_PAGE_URL = "https://www.facebook.com/profile.php?id=61578909734862";
 const LATEST_FB_POST_PLUGIN_SRC = `https://www.facebook.com/plugins/page.php?href=${encodeURIComponent(
   LATEST_FB_POST_PAGE_URL
+)}&tabs=timeline&width=500&height=380&small_header=true&adapt_container_width=true&hide_cover=true&show_facepile=false`;
+
+const WEATHER_FB_PAGE_URL = "https://www.facebook.com/dmh.gov.mm";
+const WEATHER_FB_PLUGIN_SRC = `https://www.facebook.com/plugins/page.php?href=${encodeURIComponent(
+  WEATHER_FB_PAGE_URL
 )}&tabs=timeline&width=500&height=380&small_header=true&adapt_container_width=true&hide_cover=true&show_facepile=false`;
 
 const LATEST_NEWS_LIMIT = 20;
@@ -474,6 +480,7 @@ function Home() {
   const [selectedMonth, setSelectedMonth] = useState<string>("latest");
   const [showGuideFbEmbed, setShowGuideFbEmbed] = useState(false);
   const [showFbEmbed, setShowFbEmbed] = useState(false);
+  const [showWeatherFbEmbed, setShowWeatherFbEmbed] = useState(false);
   const [playingBbcVideoId, setPlayingBbcVideoId] = useState<string | null>(null);
   const [playingMnjVideoId, setPlayingMnjVideoId] = useState<string | null>(null);
   const [playingVomVideoId, setPlayingVomVideoId] = useState<string | null>(null);
@@ -1146,6 +1153,63 @@ function Home() {
                   <iframe
                     title="လျှပ်စစ်မီးသတင်း Facebook Page"
                     src={LATEST_FB_POST_PLUGIN_SRC}
+                    width="500"
+                    height="380"
+                    className="w-full max-w-[500px] border-0"
+                    scrolling="no"
+                    frameBorder="0"
+                    allowFullScreen
+                    allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+                  />
+                </div>
+              ) : (
+                <p className="py-4 text-center text-xs text-slate-600">
+                  အင်တာနက် ချိတ်ဆက်ထားမှသာ တိုက်ရိုက် ဖွင့်ကြည့်နိုင်ပါမည်။
+                </p>
+              )}
+            </div>
+          ) : null}
+        </section>
+
+        {/* 8.5 မိုးလေဝသ Card */}
+        <section className="overflow-hidden rounded-2xl border border-sky-200/90 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 bg-gradient-to-r from-sky-50 via-cyan-50/70 to-blue-50/60 px-4 py-3 border-b border-sky-100">
+            <div className="flex items-center gap-2.5">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-xs">
+                <CloudRain className="size-5" />
+              </div>
+              <h2 className="text-sm sm:text-base font-extrabold text-sky-950">
+                မိုးလေဝသ
+              </h2>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setShowWeatherFbEmbed((v) => !v)}
+                className="rounded-full border border-sky-300 bg-white px-3 py-1.5 text-xs font-bold text-sky-900 hover:bg-sky-50 transition"
+              >
+                {showWeatherFbEmbed ? "ပိတ်ရန်" : "ဒီမှာဖွင့်ကြည့်ရန်"}
+              </button>
+              <a
+                href="https://www.facebook.com/share/1SsAyDh4tb/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1 rounded-full bg-[#1877f2] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:opacity-95"
+              >
+                <span>ကြည့်ရန်</span>
+                <ExternalLink className="size-3.5" />
+              </a>
+            </div>
+          </div>
+
+          {showWeatherFbEmbed ? (
+            <div className="bg-slate-50 p-2">
+              {hydrated && online ? (
+                <div className="flex justify-center overflow-hidden rounded-xl bg-white">
+                  <iframe
+                    title="မိုးလေဝသ Facebook Page"
+                    src={WEATHER_FB_PLUGIN_SRC}
                     width="500"
                     height="380"
                     className="w-full max-w-[500px] border-0"
