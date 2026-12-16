@@ -90,6 +90,8 @@ const LATEST_FB_POST_PLUGIN_SRC = `https://www.facebook.com/plugins/page.php?hre
   LATEST_FB_POST_PAGE_URL
 )}&tabs=timeline&width=500&height=380&small_header=true&adapt_container_width=true&hide_cover=true&show_facepile=false`;
 
+const PADAMYAR_FM_LIVE_URL = "https://padamyarfm.com.mm/";
+
 const MOEZALA_WEB_URL = "https://www.moezala.gov.mm";
 const WEATHER_YT_CHANNEL_URL = "https://www.youtube.com/@studiodmh9534/videos";
 const WEATHER_CACHE_KEY = "dmh-weather-latest-yt-v2";
@@ -325,7 +327,6 @@ type GridMenuItem = {
   icon: LucideIcon;
 };
 
-// အသုံးများသော ဝန်ဆောင်မှုများ (4-Column Grid)
 const FREQUENT_ITEMS: GridMenuItem[] = [
   { key: "phones", to: "/phones", label: "ဖုန်းနံပါတ်များ", icon: Phone },
   { key: "voice", to: "/public-voice", label: "ပြည်သူ့အသံ", icon: Megaphone },
@@ -1126,16 +1127,62 @@ function Home() {
           </div>
         </section>
 
-        {/* 5. Audio & Route News */}
-        {bundle.audios.length > 0 ? (
-          <section className="space-y-2.5">
-            <div className="flex items-center gap-2 px-1">
+        {/* 5. အသံလွှင့် ကြေညာချက်များ & Radio Live */}
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2 px-1">
+            <div className="flex items-center gap-2">
               <span className="h-4 w-1 rounded-full bg-[#0d6efd]" />
-              <h2 className="text-sm font-extrabold text-[#0b3c78]">အသံလွှင့် ကြေညာချက်များ</h2>
+              <h2 className="text-sm font-extrabold text-[#0b3c78]">
+                အသံလွှင့် ကြေညာချက်များ &amp; Radio Live
+              </h2>
             </div>
-            <AudioSection audios={bundle.audios} />
-          </section>
-        ) : null}
+            <a
+              href={PADAMYAR_FM_LIVE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-full bg-rose-600 px-3 py-1 text-[11px] font-extrabold text-white shadow-2xs transition hover:bg-rose-700"
+            >
+              <span>ပတ္တမြား FM Live</span>
+              <ExternalLink className="size-3" />
+            </a>
+          </div>
+
+          <div className="overflow-hidden rounded-2xl border border-rose-200/90 bg-white p-3.5 shadow-sm">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-600 to-red-600 text-white shadow-xs">
+                  <Volume2 className="size-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold text-rose-700">
+                      <span className="size-1.5 rounded-full bg-rose-600 animate-pulse" />
+                      LIVE
+                    </span>
+                    <h3 className="truncate text-sm font-extrabold text-slate-900">
+                      ပတ္တမြား FM (Padamyar FM)
+                    </h3>
+                  </div>
+                  <p className="mt-0.5 truncate text-xs font-semibold text-slate-500">
+                    တိုက်ရိုက် အသံလွှင့် နားဆင်ရန်
+                  </p>
+                </div>
+              </div>
+
+              <a
+                href={PADAMYAR_FM_LIVE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#0d6efd] px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition active:scale-95 hover:bg-[#0b5ed7]"
+              >
+                <Play className="size-3.5 fill-white" />
+                <span>နားဆင်ရန်</span>
+              </a>
+            </div>
+          </div>
+
+          {bundle.audios.length > 0 ? <AudioSection audios={bundle.audios} /> : null}
+        </section>
 
         {bundle.routeNews && bundle.routeNews.length > 0 ? (
           <section className="space-y-2.5">
