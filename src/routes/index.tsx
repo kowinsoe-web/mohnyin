@@ -36,7 +36,8 @@ import {
   Compass,
   Play,
   CloudRain,
-  Tv,
+  Maximize2,
+  Minimize2,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -504,6 +505,7 @@ function Home() {
   const [weatherLoading, setWeatherLoading] = useState(false);
   const [playingWeatherVideoId, setPlayingWeatherVideoId] = useState<string | null>(null);
   const [playingMrtv4, setPlayingMrtv4] = useState(false);
+  const [mrtv4Expanded, setMrtv4Expanded] = useState(false);
   const [playingBbcVideoId, setPlayingBbcVideoId] = useState<string | null>(null);
   const [playingMnjVideoId, setPlayingMnjVideoId] = useState<string | null>(null);
   const [playingVomVideoId, setPlayingVomVideoId] = useState<string | null>(null);
@@ -2119,28 +2121,54 @@ function Home() {
           </section>
         ) : null}
 
-        {/* 16. MRTV-4 Live (TikTok Post အောက်ဆုံး — YouTube Video Card ပုံစံ နှိပ်ဖွင့်ကြည့်နိုင်ရန်) */}
+        {/* 16. MRTV-4 Live (TikTok Post အောက်ဆုံး — အထဲမှာ ရွှေ့ကြည့်လို့ရပြီး မြင်ကွင်းရှင်းအောင် ပြင်ထားသည်) */}
         <section className="overflow-hidden rounded-2xl border border-indigo-200/90 bg-white shadow-sm">
           <div className="p-3 space-y-2.5">
             {playingMrtv4 ? (
               <div className="space-y-2">
-                <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black shadow-inner">
+                <div
+                  className={`relative w-full overflow-auto rounded-xl bg-black shadow-inner transition-all ${
+                    mrtv4Expanded ? "h-[520px] sm:h-[600px]" : "h-[340px] sm:h-[420px]"
+                  }`}
+                >
                   <iframe
                     title="MRTV-4 Live"
                     src={MRTV4_LIVE_URL}
-                    className="h-full w-full border-0"
+                    className="h-full min-h-[340px] w-full border-0"
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
                     allowFullScreen
                   />
                 </div>
-                <div className="flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setPlayingMrtv4(false)}
-                    className="rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-700"
-                  >
-                    ပိတ်ရန်
-                  </button>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPlayingMrtv4(false);
+                        setMrtv4Expanded(false);
+                      }}
+                      className="rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-700"
+                    >
+                      ပိတ်ရန်
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMrtv4Expanded((v) => !v)}
+                      className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-[11px] font-bold text-indigo-800"
+                    >
+                      {mrtv4Expanded ? (
+                        <>
+                          <Minimize2 className="size-3" />
+                          <span>ပုံမှန်အရွယ်</span>
+                        </>
+                      ) : (
+                        <>
+                          <Maximize2 className="size-3" />
+                          <span>ကျယ်ကြည့်ရန်</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                   <a
                     href={MRTV4_LIVE_URL}
                     target="_blank"
@@ -2182,7 +2210,7 @@ function Home() {
                   MRTV-4 Live (24-Hour TV Channel)
                 </h3>
                 <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
-                  pyoneplay.com · ဗီဒီယိုကွက်မပွင့်ပါက ဘေးခလုတ်မှ ဖွင့်ကြည့်ပါ
+                  pyoneplay.com · အထဲတွင် ရွှေ့ကြည့်နိုင်ပြီး ကျယ်ကြည့်ရန် ခလုတ်ပါရှိသည်
                 </p>
               </div>
               <a
