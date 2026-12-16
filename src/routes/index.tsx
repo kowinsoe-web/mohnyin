@@ -2383,7 +2383,7 @@ function Home() {
           </div>
         </section>
 
-        {/* 17. STARLINK wifiကုတ် ဒေတာကျန်ကြည့်ရန် (MRTV-4 အောက်ဆုံး အရောင်အလှ — စာသားသက်သက်) */}
+        {/* 17. STARLINK wifiကုတ် ဒေတာကျန်ကြည့်ရန် (MRTV-4 အောက်ဆုံး အရောင်အလှ — စာသားသက်သက်၊ လင့်ခ်ဖျောက်ထားသည်) */}
         <section className="overflow-hidden rounded-3xl border border-cyan-300/80 bg-gradient-to-r from-fuchsia-600 via-indigo-600 to-cyan-500 p-[2px] shadow-lg shadow-indigo-900/20">
           <div className="rounded-[22px] bg-slate-950/95 p-4 text-white">
             <button
@@ -2405,15 +2405,19 @@ function Home() {
                   <p className="font-extrabold text-amber-200">
                     Ruijie စက်များအတွက်
                   </p>
-                  <p className="break-all font-bold text-cyan-300">
-                    <a
-                      href="http://10.44.77.240:2060/"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="active:opacity-70"
-                    >
-                      http://10.44.77.240:2060/
-                    </a>
+                  <p
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => window.open("http://10.44.77.240:2060/", "_blank", "noopener,noreferrer")}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        window.open("http://10.44.77.240:2060/", "_blank", "noopener,noreferrer");
+                      }
+                    }}
+                    className="cursor-pointer select-text break-all font-bold text-cyan-300 transition active:opacity-70"
+                  >
+                    http://10.44.77.240:2060/
                   </p>
                 </div>
 
@@ -2421,15 +2425,21 @@ function Home() {
                   <p className="font-extrabold text-pink-200">
                     Mirko wifi စက်များအတွက်
                   </p>
-                  <p className="break-all font-bold text-cyan-300">
-                    <a
-                      href="https://router-network.com/ip/192-168-88-1"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="active:opacity-70"
-                    >
-                      https://router-network.com/ip/192-168-88-1
-                    </a>
+                  <p
+                    role="button"
+                    tabIndex={0}
+                    onClick={() =>
+                      window.open("https://router-network.com/ip/192-168-88-1", "_blank", "noopener,noreferrer")
+                    }
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        window.open("https://router-network.com/ip/192-168-88-1", "_blank", "noopener,noreferrer");
+                      }
+                    }}
+                    className="cursor-pointer select-text break-all font-bold text-cyan-300 transition active:opacity-70"
+                  >
+                    https://router-network.com/ip/192-168-88-1
                   </p>
                 </div>
               </div>
