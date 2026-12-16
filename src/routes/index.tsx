@@ -509,7 +509,6 @@ function Home() {
   const loadWeatherVideo = useCallback(async () => {
     setWeatherLoading(true);
     try {
-      // ၁။ Supabase update_news ထဲတွင် title_color = "weather" ဖြင့် ထည့်ထားသော နောက်ဆုံးဗီဒီယိုရှိပါက ယူခြင်း
       const { data: dbRows } = await (supabase.from("update_news" as never) as unknown as {
         select: (cols: string) => {
           eq: (col: string, val: string) => {
@@ -550,7 +549,6 @@ function Home() {
         return;
       }
 
-      // ၂။ YouTube @studiodmh9534 Channel မှ နောက်ဆုံးဗီဒီယိုကို ရယူကြိုးစားခြင်း
       const proxies = [
         `https://api.allorigins.win/raw?url=${encodeURIComponent(WEATHER_YT_CHANNEL_URL)}`,
         `https://corsproxy.io/?${encodeURIComponent(WEATHER_YT_CHANNEL_URL)}`,
@@ -764,7 +762,6 @@ function Home() {
     return effectiveTravelPosts.filter((p) => p.town === selectedTown);
   }, [effectiveTravelPosts, selectedTown]);
 
-  // BBC, Myitkyina News Journal, Voice Of Myanmar, TBH Labs, and TikTok posts are separated from text BREAKING NEWS cards
   const latestBbcVideo = useMemo(() => {
     return breakingNews.find((item) => item.title_color === "bbc") ?? null;
   }, [breakingNews]);
@@ -1053,7 +1050,7 @@ function Home() {
           />
         </section>
 
-        {/* 4. Frequent Services (အရောင်စုံ ဘေးတိုက်ရွေ့လျား Ticker + 4-Column Colorful Icon Grid) */}
+        {/* 4. Frequent Services */}
         <section className="overflow-hidden rounded-2xl bg-white/95 px-3.5 py-4 shadow-sm border border-blue-100/80">
           <style>{`
             @keyframes servicesMarqueeScroll {
@@ -1076,7 +1073,6 @@ function Home() {
             <span className="mt-1 h-1 w-8 rounded-full bg-gradient-to-r from-[#0d6efd] via-purple-600 to-rose-500" />
           </div>
 
-          {/* ဘေးတိုက်ရွေ့လျားနေမည့် အရောင်စုံ ဝန်ဆောင်မှုနာမည်များ */}
           {filteredItems.length > 0 ? (
             <div className="relative mb-4 overflow-hidden rounded-xl border border-slate-100 bg-slate-50/80 py-2">
               <div className="animate-services-marquee gap-2 px-2">
@@ -1130,7 +1126,7 @@ function Home() {
           </div>
         </section>
 
-        {/* 5. Audio & Route News (If available) */}
+        {/* 5. Audio & Route News */}
         {bundle.audios.length > 0 ? (
           <section className="space-y-2.5">
             <div className="flex items-center gap-2 px-1">
@@ -1290,21 +1286,16 @@ function Home() {
           ) : null}
         </section>
 
-        {/* 8.5 မိုးလေဝသ Card (YouTube @studiodmh9534 နောက်ဆုံးရ ဗီဒီယို + moezala.gov.mm) */}
+        {/* 8.5 မိုးလေဝသ Card */}
         <section className="overflow-hidden rounded-2xl border border-sky-200/90 bg-white shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2.5 bg-gradient-to-r from-sky-50 via-cyan-50/70 to-blue-50/60 px-4 py-3 border-b border-sky-100">
             <div className="flex items-center gap-2.5">
               <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-xs">
                 <CloudRain className="size-5" />
               </div>
-              <div>
-                <h2 className="text-sm sm:text-base font-extrabold text-sky-950">
-                  မိုးလေဝသ
-                </h2>
-                <p className="text-[11px] font-semibold text-sky-700">
-                  မိုးလေဝသနှင့်ဇလဗေဒ · နောက်ဆုံးရ သတင်းဗီဒီယို
-                </p>
-              </div>
+              <h2 className="text-sm sm:text-base font-extrabold text-sky-950">
+                မိုးလေဝသ
+              </h2>
             </div>
 
             <div className="flex items-center gap-1.5">
@@ -1374,7 +1365,7 @@ function Home() {
                   </div>
                 </div>
                 <span className="absolute top-2.5 left-2.5 rounded-md bg-sky-700/95 px-2 py-0.5 text-[11px] font-extrabold text-white">
-                  မိုးလေဝသနှင့်ဇလဗေဒ
+                  မိုးလေဝသ
                 </span>
                 <span className="absolute bottom-2.5 right-2.5 rounded-md bg-black/75 px-2 py-0.5 text-[11px] font-bold text-white">
                   နှိပ်၍ ဖွင့်ကြည့်ရန်
@@ -1406,7 +1397,7 @@ function Home() {
           </div>
         </section>
 
-        {/* 9. လမ်းညွှန် & ကြော်ငြာ (မြို့နာမည် ၂ ကွက်တွဲ Grid နှင့် ထိကြည့်မှ Post များ ပေါ်မည့်ပုံစံ) */}
+        {/* 9. လမ်းညွှန် & ကြော်ငြာ */}
         <section className="space-y-3 pt-2">
           <div className="flex items-center justify-between px-1">
             <div className="flex items-center gap-2">
@@ -1426,7 +1417,6 @@ function Home() {
             </Link>
           </div>
 
-          {/* မြို့နာမည်များကို ၂ ကွက်တွဲ (Phone) / ၃ ကွက်တွဲ (Tablet & PC) ဖြင့် ပြသခြင်း */}
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
             {townTabs.map((town) => {
               const active = selectedTown === town;
@@ -1463,7 +1453,6 @@ function Home() {
             })}
           </div>
 
-          {/* မြို့နာမည်ကို ထိ/နှိပ်လိုက်မှသာ ထိုမြို့၏ Post များ ပွင့်လာမည် */}
           {selectedTown ? (
             <div className="space-y-2.5 rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-3">
               <div className="flex items-center justify-between px-1">
@@ -1521,7 +1510,7 @@ function Home() {
           ) : null}
         </section>
 
-        {/* 10. BREAKING NEWS (နောက်ဆုံး ၂၀ ပုဒ် + လအလိုက် မှတ်တမ်း) */}
+        {/* 10. BREAKING NEWS */}
         {regularBreakingNews.length > 0 ? (
           <section className="space-y-3 pt-2">
             <div className="flex items-center justify-between px-1">
@@ -1697,7 +1686,7 @@ function Home() {
           </section>
         ) : null}
 
-        {/* 11. BBC News မြန်မာ (Header မပါဘဲ ကျစ်ကျစ်လျစ်လျစ် ပြသခြင်း) */}
+        {/* 11. BBC News မြန်မာ */}
         {latestBbcVideo ? (
           <section className="overflow-hidden rounded-2xl border border-red-200/90 bg-white shadow-sm">
             <div className="p-3 space-y-2.5">
@@ -1772,7 +1761,7 @@ function Home() {
           </section>
         ) : null}
 
-        {/* 12. Myitkyina News Journal (BBC အောက်တွင် ကျစ်ကျစ်လျစ်လျစ် ပြသခြင်း) */}
+        {/* 12. Myitkyina News Journal */}
         {latestMnjVideo ? (
           <section className="overflow-hidden rounded-2xl border border-emerald-200/90 bg-white shadow-sm">
             <div className="p-3 space-y-2.5">
@@ -1847,7 +1836,7 @@ function Home() {
           </section>
         ) : null}
 
-        {/* 13. Voice Of Myanmar (Myitkyina News Journal အောက်တွင် ကျစ်ကျစ်လျစ်လျစ် ပြသခြင်း) */}
+        {/* 13. Voice Of Myanmar */}
         {latestVomVideo ? (
           <section className="overflow-hidden rounded-2xl border border-blue-200/90 bg-white shadow-sm">
             <div className="p-3 space-y-2.5">
@@ -1922,7 +1911,7 @@ function Home() {
           </section>
         ) : null}
 
-        {/* 14. TBH Labs (Voice Of Myanmar အောက်တွင် ကျစ်ကျစ်လျစ်လျစ် ပြသခြင်း) */}
+        {/* 14. TBH Labs */}
         {latestTbhVideo ? (
           <section className="overflow-hidden rounded-2xl border border-purple-200/90 bg-white shadow-sm">
             <div className="p-3 space-y-2.5">
@@ -1997,7 +1986,7 @@ function Home() {
           </section>
         ) : null}
 
-        {/* 15. District Guide (@mohnyin.com) TikTok (App/Website ထဲတွင် တိုက်ရိုက် ဖွင့်ကြည့်နိုင်ရန်) */}
+        {/* 15. District Guide (@mohnyin.com) TikTok */}
         {latestTiktokPost ? (
           <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
             <div className="p-3 space-y-2.5">
