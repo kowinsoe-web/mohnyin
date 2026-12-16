@@ -497,59 +497,112 @@ function Home() {
   const loadMotWeather = useCallback(async () => {
     setWeatherLoading(true);
     try {
-      const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(
-        MOT_WEATHER_URL
-      )}`;
-      const res = await fetch(proxyUrl);
-      if (!res.ok) return;
-      const json = (await res.json()) as { contents?: string };
-      const html = json?.contents ?? "";
-      if (!html) return;
+      const { data: dbRows } = await (supabase.from("update_news" as never) as unknown as {
+        select: (cols: string) => {
+          eq: (col: string, val: string) => {
+            eq: (col2: string, val2: boolean) => {
+              order: (
+                col3: string,
+                opts: { ascending: boolean }
+              ) => {
+                limit: (n: number) => Promise<{
+                  data: BreakingNewsItem[] | null;
+                  error: unknown;
+                }>;
+              };
+            };
+          };
+        };
+      })
+        .select("id, title, content, website_url, created_at")
+        .eq("title_color", "weather")
+        .eq("is_visible", true)
+        .order("created_at", { ascending: false })
+        .limit(3);
 
-      const doc = new DOMParser().parseFromString(html, "text/html");
-      const found: MotWeatherPost[] = [];
-      const seen = new Set<string>();
-
-      const anchors = Array.from(doc.querySelectorAll("a[href]"));
-      for (const a of anchors) {
-        const href = a.getAttribute("href") ?? "";
-        if (!href.includes("/news/") || href.endsWith("/news/weather")) continue;
-
-        const fullUrl = href.startsWith("http")
-          ? href
-          : `https://mot.gov.mm${href.startsWith("/") ? "" : "/"}${href}`;
-        if (seen.has(fullUrl)) continue;
-
-        const container = a.closest("article, .views-row, .node, li, tr, div");
-        const rawTitle = (
-          a.textContent ||
-          container?.querySelector("h2, h3, h4")?.textContent ||
-          ""
-        )
-          .replace(/\s+/g, " ")
-          .trim();
-
-        if (rawTitle.length < 10 || rawTitle === "ဆက်လက်ဖတ်ရှုရန်") continue;
-
-        const rawDate = (
-          container?.querySelector("time, .date, .created, span")?.textContent || ""
-        )
-          .replace(/\s+/g, " ")
-          .trim();
-
-        seen.add(fullUrl);
-        found.push({
-          title: rawTitle,
-          date: rawDate.length <= 40 ? rawDate : "",
-          url: fullUrl,
-        });
-
-        if (found.length >= 3) break;
+      if (Array.isArray(dbRows) && dbRows.length > 0) {
+        const mappedDb: MotWeatherPost[] = dbRows.map((r) => ({
+          title: (r.content?.trim() || r.title).replace(/\s+/g, " ").trim(),
+          date: r.created_at ? formatShortMmDate(r.created_at) : "",
+          url: normalizeExternalUrl(r.website_url) || MOT_WEATHER_URL,
+        }));
+        setMotWeatherPosts(mappedDb);
+        writeCache(WEATHER_CACHE_KEY, mappedDb);
+        return;
       }
 
-      if (found.length > 0) {
-        setMotWeatherPosts(found);
-        writeCache(WEATHER_CACHE_KEY, found);
+      const proxies = [
+        `https://api.allorigins.win/raw?url=${encodeURIComponent(MOT_WEATHER_URL)}`,
+        `https://corsproxy.io/?${encodeURIComponent(MOT_WEATHER_URL)}`,
+      ];
+
+      for (const proxyUrl of proxies) {
+        try {
+          const res = await fetch(proxyUrl);
+          if (!res.ok) continue;
+          const html = await res.text();
+          if (!html || html.length < 200) continue;
+
+          const doc = new DOMParser().parseFromString(html, "text/html");
+          const found: MotWeatherPost[] = [];
+          const seen = new Set<string>();
+
+          const anchors = Array.from(doc.querySelectorAll("a[href]"));
+          for (const a of anchors) {
+            const href = (a.getAttribute("href") ?? "").trim();
+            if (!href || href.startsWith("#") || href.startsWith("javascript:")) continue;
+
+            const isWeatherItem =
+              (href.includes("/news/") || href.includes("/weather")) &&
+              !href.endsWith("/news/weather");
+            if (!isWeatherItem) continue;
+
+            const fullUrl = href.startsWith("http")
+              ? href
+              : `https://mot.gov.mm${href.startsWith("/") ? "" : "/"}${href}`;
+            if (seen.has(fullUrl)) continue;
+
+            const container = a.closest("article, .views-row, .node, li, tr, .card, div");
+            const rawTitle = (
+              a.getAttribute("title") ||
+              container?.querySelector("h1, h2, h3, h4, .title")?.textContent ||
+              a.textContent ||
+              ""
+            )
+              .replace(/\s+/g, " ")
+              .trim();
+
+            if (
+              rawTitle.length < 8 ||
+              ["ဆက်လက်ဖတ်ရှုရန်", "Read more", "မိုးလေဝသ"].includes(rawTitle)
+            ) {
+              continue;
+            }
+
+            const rawDate = (
+              container?.querySelector("time, .date, .created, .post-date")?.textContent || ""
+            )
+              .replace(/\s+/g, " ")
+              .trim();
+
+            seen.add(fullUrl);
+            found.push({
+              title: rawTitle,
+              date: rawDate.length <= 45 ? rawDate : "",
+              url: fullUrl,
+            });
+
+            if (found.length >= 3) break;
+          }
+
+          if (found.length > 0) {
+            setMotWeatherPosts(found);
+            writeCache(WEATHER_CACHE_KEY, found);
+            return;
+          }
+        } catch {
+          // Try next proxy
+        }
       }
     } catch {
       // Keep offline cache
@@ -694,13 +747,14 @@ function Home() {
       .channel("home-breaking-news-live")
       .on("postgres_changes", { event: "*", schema: "public", table: "update_news" }, () => {
         void loadBreakingNews();
+        void loadMotWeather();
       })
       .subscribe();
     return () => {
       unsubNotif();
       void supabase.removeChannel(channel);
     };
-  }, [refresh, loadBreakingNews]);
+  }, [refresh, loadBreakingNews, loadMotWeather]);
 
   const effectiveTravelPosts = useMemo(() => {
     if (travelPosts.length > 0) return travelPosts;
@@ -771,7 +825,8 @@ function Home() {
         item.title_color !== "mnj" &&
         item.title_color !== "vom" &&
         item.title_color !== "tbh" &&
-        item.title_color !== "tiktok"
+        item.title_color !== "tiktok" &&
+        item.title_color !== "weather"
     );
   }, [breakingNews]);
 
