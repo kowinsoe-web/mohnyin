@@ -1,4 +1,4 @@
-Name: Sync YouTube & TikTok Latest Posts
+name: Sync YouTube & TikTok Latest Posts
 
 on:
   schedule:
