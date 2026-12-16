@@ -90,13 +90,16 @@ const LATEST_FB_POST_PLUGIN_SRC = `https://www.facebook.com/plugins/page.php?hre
   LATEST_FB_POST_PAGE_URL
 )}&tabs=timeline&width=500&height=380&small_header=true&adapt_container_width=true&hide_cover=true&show_facepile=false`;
 
-const MOT_WEATHER_URL = "https://www.moezala.gov.mm";
-const WEATHER_CACHE_KEY = "moezala-weather-latest-v1";
+const MOEZALA_WEB_URL = "https://www.moezala.gov.mm";
+const WEATHER_YT_CHANNEL_URL = "https://www.youtube.com/@studiodmh9534/videos";
+const WEATHER_CACHE_KEY = "dmh-weather-latest-yt-v1";
 
-type MotWeatherPost = {
+type WeatherVideoItem = {
   title: string;
   date: string;
   url: string;
+  videoId: string;
+  thumbnail: string;
 };
 
 const LATEST_NEWS_LIMIT = 20;
@@ -484,19 +487,21 @@ function Home() {
   const [selectedMonth, setSelectedMonth] = useState<string>("latest");
   const [showGuideFbEmbed, setShowGuideFbEmbed] = useState(false);
   const [showFbEmbed, setShowFbEmbed] = useState(false);
-  const [motWeatherPosts, setMotWeatherPosts] = useState<MotWeatherPost[]>(
-    () => readCache<MotWeatherPost[]>(WEATHER_CACHE_KEY) ?? []
+  const [weatherVideo, setWeatherVideo] = useState<WeatherVideoItem | null>(
+    () => readCache<WeatherVideoItem>(WEATHER_CACHE_KEY) ?? null
   );
   const [weatherLoading, setWeatherLoading] = useState(false);
+  const [playingWeatherVideoId, setPlayingWeatherVideoId] = useState<string | null>(null);
   const [playingBbcVideoId, setPlayingBbcVideoId] = useState<string | null>(null);
   const [playingMnjVideoId, setPlayingMnjVideoId] = useState<string | null>(null);
   const [playingVomVideoId, setPlayingVomVideoId] = useState<string | null>(null);
   const [playingTbhVideoId, setPlayingTbhVideoId] = useState<string | null>(null);
   const [playingTiktokVideoId, setPlayingTiktokVideoId] = useState<string | null>(null);
 
-  const loadMotWeather = useCallback(async () => {
+  const loadWeatherVideo = useCallback(async () => {
     setWeatherLoading(true);
     try {
+      // ၀။ Supabase update_news ဇယားတွင် title_color = "weather" ဖြင့် သိမ်းထားသော Post ရှိပါက အရင်ယူခြင်း
       const { data: dbRows } = await (supabase.from("update_news" as never) as unknown as {
         select: (cols: string) => {
           eq: (col: string, val: string) => {
@@ -514,26 +519,33 @@ function Home() {
           };
         };
       })
-        .select("id, title, content, website_url, created_at")
+        .select("id, title, content, website_url, audio_url, created_at")
         .eq("title_color", "weather")
         .eq("is_visible", true)
         .order("created_at", { ascending: false })
-        .limit(3);
+        .limit(1);
 
       if (Array.isArray(dbRows) && dbRows.length > 0) {
-        const mappedDb: MotWeatherPost[] = dbRows.map((r) => ({
-          title: (r.content?.trim() || r.title).replace(/\s+/g, " ").trim(),
-          date: r.created_at ? formatShortMmDate(r.created_at) : "",
-          url: normalizeExternalUrl(r.website_url) || MOT_WEATHER_URL,
-        }));
-        setMotWeatherPosts(mappedDb);
-        writeCache(WEATHER_CACHE_KEY, mappedDb);
+        const row = dbRows[0];
+        const vid = extractYouTubeId(row.website_url);
+        const item: WeatherVideoItem = {
+          title: row.title,
+          date: row.created_at ? formatShortMmDate(row.created_at) : "",
+          url: normalizeExternalUrl(row.website_url) || WEATHER_YT_CHANNEL_URL,
+          videoId: vid,
+          thumbnail:
+            row.audio_url?.trim() ||
+            (vid ? `https://i.ytimg.com/vi/${vid}/hqdefault.jpg` : ""),
+        };
+        setWeatherVideo(item);
+        writeCache(WEATHER_CACHE_KEY, item);
         return;
       }
 
+      // ၁။ YouTube @studiodmh9534 Channel မှ နောက်ဆုံးတင်ထားသော ဗီဒီယိုကို တိုက်ရိုက် ဆွဲယူခြင်း
       const proxies = [
-        `https://api.allorigins.win/raw?url=${encodeURIComponent(MOT_WEATHER_URL)}`,
-        `https://corsproxy.io/?${encodeURIComponent(MOT_WEATHER_URL)}`,
+        `https://api.allorigins.win/raw?url=${encodeURIComponent(WEATHER_YT_CHANNEL_URL)}`,
+        `https://corsproxy.io/?${encodeURIComponent(WEATHER_YT_CHANNEL_URL)}`,
       ];
 
       for (const proxyUrl of proxies) {
@@ -541,66 +553,62 @@ function Home() {
           const res = await fetch(proxyUrl);
           if (!res.ok) continue;
           const html = await res.text();
-          if (!html || html.length < 200) continue;
+          if (!html || html.length < 500) continue;
 
-          const doc = new DOMParser().parseFromString(html, "text/html");
-          const found: MotWeatherPost[] = [];
-          const seen = new Set<string>();
+          // Channel ID ရှာပြီး YouTube Official RSS Feed မှ နောက်ဆုံးဗီဒီယို အတိအကျ ယူခြင်း
+          const chMatch =
+            html.match(/"channelId":"(UC[a-zA-Z0-9_-]{22})"/) ||
+            html.match(/channel_id=(UC[a-zA-Z0-9_-]{22})/);
 
-          const anchors = Array.from(doc.querySelectorAll("a[href]"));
-          for (const a of anchors) {
-            const href = (a.getAttribute("href") ?? "").trim();
-            if (!href || href.startsWith("#") || href.startsWith("javascript:")) continue;
-
-            const fullUrl = href.startsWith("http")
-              ? href
-              : `https://www.moezala.gov.mm${href.startsWith("/") ? "" : "/"}${href}`;
-
-            if (!fullUrl.includes("moezala.gov.mm")) continue;
-            if (
-              fullUrl === "https://www.moezala.gov.mm" ||
-              fullUrl === "https://www.moezala.gov.mm/"
-            ) {
-              continue;
+          if (chMatch?.[1]) {
+            const rssUrl = `https://www.youtube.com/feeds/videos.xml?channel_id=${chMatch[1]}`;
+            const rssProxy = `https://api.allorigins.win/raw?url=${encodeURIComponent(rssUrl)}`;
+            const rssRes = await fetch(rssProxy);
+            if (rssRes.ok) {
+              const xmlText = await rssRes.text();
+              const xmlDoc = new DOMParser().parseFromString(xmlText, "text/xml");
+              const entry = xmlDoc.querySelector("entry");
+              const vid = entry?.querySelector("videoId")?.textContent?.trim() ?? "";
+              const title = entry?.querySelector("title")?.textContent?.trim() ?? "";
+              const published = entry?.querySelector("published")?.textContent?.trim() ?? "";
+              if (vid && title) {
+                const item: WeatherVideoItem = {
+                  title,
+                  date: published ? formatShortMmDate(published) : "",
+                  url: `https://www.youtube.com/watch?v=${vid}`,
+                  videoId: vid,
+                  thumbnail: `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`,
+                };
+                setWeatherVideo(item);
+                writeCache(WEATHER_CACHE_KEY, item);
+                return;
+              }
             }
-            if (seen.has(fullUrl)) continue;
-
-            const container = a.closest("article, .views-row, .node, li, tr, .card, div");
-            const rawTitle = (
-              a.getAttribute("title") ||
-              container?.querySelector("h1, h2, h3, h4, .title, .field-content")?.textContent ||
-              a.textContent ||
-              ""
-            )
-              .replace(/\s+/g, " ")
-              .trim();
-
-            if (
-              rawTitle.length < 10 ||
-              ["ဆက်လက်ဖတ်ရှုရန်", "Read more", "ပင်မစာမျက်နှာ", "Home"].includes(rawTitle)
-            ) {
-              continue;
-            }
-
-            const rawDate = (
-              container?.querySelector("time, .date, .created, .post-date")?.textContent || ""
-            )
-              .replace(/\s+/g, " ")
-              .trim();
-
-            seen.add(fullUrl);
-            found.push({
-              title: rawTitle,
-              date: rawDate.length <= 45 ? rawDate : "",
-              url: fullUrl,
-            });
-
-            if (found.length >= 3) break;
           }
 
-          if (found.length > 0) {
-            setMotWeatherPosts(found);
-            writeCache(WEATHER_CACHE_KEY, found);
+          // Fallback: Channel HTML ထဲမှ ပထမဆုံး Video ID နှင့် Title ကို ယူခြင်း
+          const vidMatch = html.match(/"videoRenderer":\{"videoId":"([a-zA-Z0-9_-]{11})"/);
+          if (vidMatch?.[1]) {
+            const vid = vidMatch[1];
+            const titleMatch = html.match(
+              new RegExp(
+                `"videoId":"${vid}".*?"title":\\{"runs":\\[\\{"text":"([^"]+)"`,
+                "s"
+              )
+            );
+            const rawTitle = titleMatch?.[1]
+              ? titleMatch[1].replace(/\\u0026/g, "&")
+              : "မိုးလေဝသနှင့်ဇလဗေဒ နောက်ဆုံးရ မိုးလေဝသသတင်း";
+
+            const item: WeatherVideoItem = {
+              title: rawTitle,
+              date: "",
+              url: `https://www.youtube.com/watch?v=${vid}`,
+              videoId: vid,
+              thumbnail: `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`,
+            };
+            setWeatherVideo(item);
+            writeCache(WEATHER_CACHE_KEY, item);
             return;
           }
         } catch {
@@ -615,8 +623,8 @@ function Home() {
   }, []);
 
   useEffect(() => {
-    void loadMotWeather();
-  }, [loadMotWeather]);
+    void loadWeatherVideo();
+  }, [loadWeatherVideo]);
 
   const loadTravelPosts = useCallback(async () => {
     const candidateTables = [
@@ -722,7 +730,7 @@ function Home() {
         void refresh();
         void loadBreakingNews();
         void loadTravelPosts();
-        void loadMotWeather();
+        void loadWeatherVideo();
       }
     };
     const timer = setInterval(tick, 45_000);
@@ -739,7 +747,7 @@ function Home() {
       window.removeEventListener("online", onFocus);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [refresh, loadBreakingNews, loadTravelPosts, loadMotWeather]);
+  }, [refresh, loadBreakingNews, loadTravelPosts, loadWeatherVideo]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -750,14 +758,14 @@ function Home() {
       .channel("home-breaking-news-live")
       .on("postgres_changes", { event: "*", schema: "public", table: "update_news" }, () => {
         void loadBreakingNews();
-        void loadMotWeather();
+        void loadWeatherVideo();
       })
       .subscribe();
     return () => {
       unsubNotif();
       void supabase.removeChannel(channel);
     };
-  }, [refresh, loadBreakingNews, loadMotWeather]);
+  }, [refresh, loadBreakingNews, loadWeatherVideo]);
 
   const effectiveTravelPosts = useMemo(() => {
     if (travelPosts.length > 0) return travelPosts;
@@ -1005,7 +1013,7 @@ function Home() {
                 void refresh();
                 void loadBreakingNews();
                 void loadTravelPosts();
-                void loadMotWeather();
+                void loadWeatherVideo();
               }}
               disabled={loading}
               className="flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-medium hover:bg-white/25 transition"
@@ -1306,7 +1314,7 @@ function Home() {
           ) : null}
         </section>
 
-        {/* 8.5 မိုးလေဝသ Card (moezala.gov.mm မှ နောက်ဆုံးရ Post) */}
+        {/* 8.5 မိုးလေဝသ Card (YouTube @studiodmh9534 နောက်ဆုံးရ ဗီဒီယို + moezala.gov.mm) */}
         <section className="overflow-hidden rounded-2xl border border-sky-200/90 bg-white shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2.5 bg-gradient-to-r from-sky-50 via-cyan-50/70 to-blue-50/60 px-4 py-3 border-b border-sky-100">
             <div className="flex items-center gap-2.5">
@@ -1318,7 +1326,7 @@ function Home() {
                   မိုးလေဝသ
                 </h2>
                 <p className="text-[11px] font-semibold text-sky-700">
-                  moezala.gov.mm · နောက်ဆုံးရ မိုးလေဝသသတင်း
+                  မိုးလေဝသနှင့်ဇလဗေဒ · နောက်ဆုံးရ သတင်းဗီဒီယို
                 </p>
               </div>
             </div>
@@ -1326,68 +1334,129 @@ function Home() {
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => void loadMotWeather()}
+                onClick={() => void loadWeatherVideo()}
                 disabled={weatherLoading}
+                aria-label="ပြန်စစ်ရန်"
                 className="rounded-full border border-sky-200 bg-white px-2.5 py-1.5 text-xs font-bold text-sky-900 hover:bg-sky-50 transition"
               >
                 <RefreshCw className={`size-3.5 ${weatherLoading ? "animate-spin" : ""}`} />
               </button>
               <a
-                href={MOT_WEATHER_URL}
+                href={MOEZALA_WEB_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-1 rounded-full bg-sky-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-sky-700 transition"
+                className="flex items-center gap-1 rounded-full border border-sky-300 bg-white px-3 py-1.5 text-xs font-bold text-sky-900 hover:bg-sky-50 transition"
               >
-                <span>အားလုံးကြည့်ရန်</span>
-                <ExternalLink className="size-3.5" />
+                <span>Website</span>
+                <ExternalLink className="size-3" />
+              </a>
+              <a
+                href={WEATHER_YT_CHANNEL_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1 rounded-full bg-sky-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-sky-700 transition"
+              >
+                <span>YouTube</span>
+                <ExternalLink className="size-3" />
               </a>
             </div>
           </div>
 
-          <div className="divide-y divide-sky-100/80 p-3">
-            {motWeatherPosts.length > 0 ? (
-              motWeatherPosts.map((post, idx) => (
-                <a
-                  key={post.url}
-                  href={post.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group flex items-start justify-between gap-2.5 rounded-xl p-2.5 transition hover:bg-sky-50/80 active:scale-[0.99]"
-                >
-                  <div className="min-w-0 space-y-1">
-                    {idx === 0 ? (
-                      <span className="inline-block rounded-md bg-sky-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
-                        နောက်ဆုံးရ Post
-                      </span>
+          <div className="p-3 space-y-2.5">
+            {weatherVideo ? (
+              <>
+                {weatherVideo.videoId && playingWeatherVideoId === weatherVideo.videoId ? (
+                  <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black shadow-inner">
+                    <iframe
+                      title={weatherVideo.title}
+                      src={`https://www.youtube.com/embed/${weatherVideo.videoId}?autoplay=1&rel=0`}
+                      className="h-full w-full border-0"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      allowFullScreen
+                    />
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (weatherVideo.videoId) {
+                        setPlayingWeatherVideoId(weatherVideo.videoId);
+                      } else {
+                        window.open(weatherVideo.url, "_blank", "noopener,noreferrer");
+                      }
+                    }}
+                    className="group relative block aspect-video w-full overflow-hidden rounded-xl bg-slate-900 shadow-xs focus:outline-none"
+                  >
+                    {weatherVideo.thumbnail ? (
+                      <img
+                        src={weatherVideo.thumbnail}
+                        alt={weatherVideo.title}
+                        className="h-full w-full object-cover transition duration-300 group-hover:scale-105 group-hover:opacity-90"
+                      />
                     ) : null}
-                    <p className="line-clamp-3 text-xs sm:text-sm font-extrabold leading-snug text-slate-900 group-hover:text-sky-700">
-                      {post.title}
-                    </p>
-                    {post.date ? (
-                      <p className="text-[11px] font-semibold text-slate-500">
-                        {post.date}
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/25 transition group-hover:bg-black/35">
+                      <div className="flex size-14 items-center justify-center rounded-full bg-[#ff0000] text-white shadow-lg transition group-hover:scale-110">
+                        <Play className="ml-0.5 size-7 fill-white" />
+                      </div>
+                    </div>
+                    <span className="absolute top-2.5 left-2.5 rounded-md bg-sky-700/95 px-2 py-0.5 text-[11px] font-extrabold text-white">
+                      မိုးလေဝသနှင့်ဇလဗေဒ
+                    </span>
+                    <span className="absolute bottom-2.5 right-2.5 rounded-md bg-black/75 px-2 py-0.5 text-[11px] font-bold text-white">
+                      နှိပ်၍ ဖွင့်ကြည့်ရန်
+                    </span>
+                  </button>
+                )}
+
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h3 className="line-clamp-3 text-sm sm:text-base font-extrabold leading-snug text-slate-900">
+                      {weatherVideo.title}
+                    </h3>
+                    {weatherVideo.date ? (
+                      <p className="mt-1 text-[11px] font-semibold text-slate-500">
+                        {weatherVideo.date}
                       </p>
                     ) : null}
                   </div>
-                  <ExternalLink className="mt-1 size-4 shrink-0 text-sky-600 opacity-80 group-hover:opacity-100" />
-                </a>
-              ))
+                  <a
+                    href={weatherVideo.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex shrink-0 items-center gap-1 rounded-full bg-sky-600 px-3 py-1.5 text-[11px] font-bold text-white shadow-xs hover:bg-sky-700"
+                  >
+                    <span>ကြည့်ရန်</span>
+                    <ExternalLink className="size-3" />
+                  </a>
+                </div>
+              </>
             ) : (
               <div className="flex flex-col items-center justify-center gap-2 py-4 text-center">
                 <p className="text-xs font-semibold text-slate-600">
                   {weatherLoading
-                    ? "မိုးလေဝသ သတင်း ရယူနေပါသည်..."
-                    : "မိုးလေဝသနှင့်ဇလဗေဒ နောက်ဆုံးရ သတင်းများကို ဝင်ရောက်ဖတ်ရှုနိုင်ပါသည်။"}
+                    ? "မိုးလေဝသ သတင်းဗီဒီယို ရယူနေပါသည်..."
+                    : "မိုးလေဝသနှင့်ဇလဗေဒ နောက်ဆုံးရ မိုးလေဝသသတင်းများကို ဝင်ရောက်ကြည့်ရှုနိုင်ပါသည်။"}
                 </p>
-                <a
-                  href={MOT_WEATHER_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-sky-600 px-4 py-1.5 text-xs font-extrabold text-white shadow-xs hover:bg-sky-700"
-                >
-                  <span>မိုးလေဝသ သတင်း ဖတ်ရှုရန်</span>
-                  <ExternalLink className="size-3.5" />
-                </a>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <a
+                    href={WEATHER_YT_CHANNEL_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-sky-600 px-4 py-1.5 text-xs font-extrabold text-white shadow-xs hover:bg-sky-700"
+                  >
+                    <span>YouTube တွင် ကြည့်ရန်</span>
+                    <ExternalLink className="size-3.5" />
+                  </a>
+                  <a
+                    href={MOEZALA_WEB_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-sky-300 bg-white px-4 py-1.5 text-xs font-extrabold text-sky-900 hover:bg-sky-50"
+                  >
+                    <span>moezala.gov.mm</span>
+                    <ExternalLink className="size-3.5" />
+                  </a>
+                </div>
               </div>
             )}
           </div>
