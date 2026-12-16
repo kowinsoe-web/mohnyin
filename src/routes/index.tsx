@@ -90,10 +90,14 @@ const LATEST_FB_POST_PLUGIN_SRC = `https://www.facebook.com/plugins/page.php?hre
   LATEST_FB_POST_PAGE_URL
 )}&tabs=timeline&width=500&height=380&small_header=true&adapt_container_width=true&hide_cover=true&show_facepile=false`;
 
-const WEATHER_FB_PAGE_URL = "https://www.facebook.com/dmhmyanmar";
-const WEATHER_FB_PLUGIN_SRC = `https://www.facebook.com/plugins/page.php?href=${encodeURIComponent(
-  WEATHER_FB_PAGE_URL
-)}&tabs=timeline&width=500&height=380&small_header=true&adapt_container_width=true&hide_cover=true&show_facepile=false`;
+const MOT_WEATHER_URL = "https://mot.gov.mm/my/news/weather";
+const WEATHER_CACHE_KEY = "mot-weather-latest-v1";
+
+type MotWeatherPost = {
+  title: string;
+  date: string;
+  url: string;
+};
 
 const LATEST_NEWS_LIMIT = 20;
 
@@ -480,12 +484,83 @@ function Home() {
   const [selectedMonth, setSelectedMonth] = useState<string>("latest");
   const [showGuideFbEmbed, setShowGuideFbEmbed] = useState(false);
   const [showFbEmbed, setShowFbEmbed] = useState(false);
-  const [showWeatherFbEmbed, setShowWeatherFbEmbed] = useState(false);
+  const [motWeatherPosts, setMotWeatherPosts] = useState<MotWeatherPost[]>(
+    () => readCache<MotWeatherPost[]>(WEATHER_CACHE_KEY) ?? []
+  );
+  const [weatherLoading, setWeatherLoading] = useState(false);
   const [playingBbcVideoId, setPlayingBbcVideoId] = useState<string | null>(null);
   const [playingMnjVideoId, setPlayingMnjVideoId] = useState<string | null>(null);
   const [playingVomVideoId, setPlayingVomVideoId] = useState<string | null>(null);
   const [playingTbhVideoId, setPlayingTbhVideoId] = useState<string | null>(null);
   const [playingTiktokVideoId, setPlayingTiktokVideoId] = useState<string | null>(null);
+
+  const loadMotWeather = useCallback(async () => {
+    setWeatherLoading(true);
+    try {
+      const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(
+        MOT_WEATHER_URL
+      )}`;
+      const res = await fetch(proxyUrl);
+      if (!res.ok) return;
+      const json = (await res.json()) as { contents?: string };
+      const html = json?.contents ?? "";
+      if (!html) return;
+
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      const found: MotWeatherPost[] = [];
+      const seen = new Set<string>();
+
+      const anchors = Array.from(doc.querySelectorAll("a[href]"));
+      for (const a of anchors) {
+        const href = a.getAttribute("href") ?? "";
+        if (!href.includes("/news/") || href.endsWith("/news/weather")) continue;
+
+        const fullUrl = href.startsWith("http")
+          ? href
+          : `https://mot.gov.mm${href.startsWith("/") ? "" : "/"}${href}`;
+        if (seen.has(fullUrl)) continue;
+
+        const container = a.closest("article, .views-row, .node, li, tr, div");
+        const rawTitle = (
+          a.textContent ||
+          container?.querySelector("h2, h3, h4")?.textContent ||
+          ""
+        )
+          .replace(/\s+/g, " ")
+          .trim();
+
+        if (rawTitle.length < 10 || rawTitle === "ဆက်လက်ဖတ်ရှုရန်") continue;
+
+        const rawDate = (
+          container?.querySelector("time, .date, .created, span")?.textContent || ""
+        )
+          .replace(/\s+/g, " ")
+          .trim();
+
+        seen.add(fullUrl);
+        found.push({
+          title: rawTitle,
+          date: rawDate.length <= 40 ? rawDate : "",
+          url: fullUrl,
+        });
+
+        if (found.length >= 3) break;
+      }
+
+      if (found.length > 0) {
+        setMotWeatherPosts(found);
+        writeCache(WEATHER_CACHE_KEY, found);
+      }
+    } catch {
+      // Keep offline cache
+    } finally {
+      setWeatherLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadMotWeather();
+  }, [loadMotWeather]);
 
   const loadTravelPosts = useCallback(async () => {
     const candidateTables = [
@@ -591,6 +666,7 @@ function Home() {
         void refresh();
         void loadBreakingNews();
         void loadTravelPosts();
+        void loadMotWeather();
       }
     };
     const timer = setInterval(tick, 45_000);
@@ -607,7 +683,7 @@ function Home() {
       window.removeEventListener("online", onFocus);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [refresh, loadBreakingNews, loadTravelPosts]);
+  }, [refresh, loadBreakingNews, loadTravelPosts, loadMotWeather]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -871,6 +947,7 @@ function Home() {
                 void refresh();
                 void loadBreakingNews();
                 void loadTravelPosts();
+                void loadMotWeather();
               }}
               disabled={loading}
               className="flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-medium hover:bg-white/25 transition"
@@ -1171,75 +1248,91 @@ function Home() {
           ) : null}
         </section>
 
-        {/* 8.5 မိုးလေဝသ Card */}
+        {/* 8.5 မိုးလေဝသ Card (mot.gov.mm/my/news/weather မှ နောက်ဆုံးရ Post) */}
         <section className="overflow-hidden rounded-2xl border border-sky-200/90 bg-white shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2.5 bg-gradient-to-r from-sky-50 via-cyan-50/70 to-blue-50/60 px-4 py-3 border-b border-sky-100">
             <div className="flex items-center gap-2.5">
               <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-xs">
                 <CloudRain className="size-5" />
               </div>
-              <h2 className="text-sm sm:text-base font-extrabold text-sky-950">
-                မိုးလေဝသ
-              </h2>
+              <div>
+                <h2 className="text-sm sm:text-base font-extrabold text-sky-950">
+                  မိုးလေဝသ
+                </h2>
+                <p className="text-[11px] font-semibold text-sky-700">
+                  mot.gov.mm · နောက်ဆုံးရ မိုးလေဝသသတင်း
+                </p>
+              </div>
             </div>
 
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setShowWeatherFbEmbed((v) => !v)}
-                className="rounded-full border border-sky-300 bg-white px-3 py-1.5 text-xs font-bold text-sky-900 hover:bg-sky-50 transition"
+                onClick={() => void loadMotWeather()}
+                disabled={weatherLoading}
+                className="rounded-full border border-sky-200 bg-white px-2.5 py-1.5 text-xs font-bold text-sky-900 hover:bg-sky-50 transition"
               >
-                {showWeatherFbEmbed ? "ပိတ်ရန်" : "ဒီမှာဖွင့်ကြည့်ရန်"}
+                <RefreshCw className={`size-3.5 ${weatherLoading ? "animate-spin" : ""}`} />
               </button>
               <a
-                href="https://www.facebook.com/share/1SsAyDh4tb/"
+                href={MOT_WEATHER_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-1 rounded-full bg-[#1877f2] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:opacity-95"
+                className="flex items-center gap-1 rounded-full bg-sky-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-sky-700 transition"
               >
-                <span>ကြည့်ရန်</span>
+                <span>အားလုံးကြည့်ရန်</span>
                 <ExternalLink className="size-3.5" />
               </a>
             </div>
           </div>
 
-          {showWeatherFbEmbed ? (
-            <div className="bg-slate-50 p-2">
-              {hydrated && online ? (
-                <div className="relative flex min-h-[220px] flex-col items-center justify-center overflow-hidden rounded-xl bg-white">
-                  <iframe
-                    title="မိုးလေဝသ Facebook Page"
-                    src={WEATHER_FB_PLUGIN_SRC}
-                    width="500"
-                    height="380"
-                    className="relative z-10 w-full max-w-[500px] border-0"
-                    scrolling="no"
-                    frameBorder="0"
-                    allowFullScreen
-                    allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
-                  />
-                  <div className="pointer-events-auto absolute inset-0 flex flex-col items-center justify-center gap-2.5 p-4 text-center">
-                    <p className="text-xs font-bold text-slate-600">
-                      မိုးလေဝသနှင့်ဇလဗေဒညွှန်ကြားမှုဦးစီးဌာန၏ နောက်ဆုံးရ သတင်းများကို Facebook တွင် တိုက်ရိုက် ဖတ်ရှုနိုင်ပါသည်။
+          <div className="divide-y divide-sky-100/80 p-3">
+            {motWeatherPosts.length > 0 ? (
+              motWeatherPosts.map((post, idx) => (
+                <a
+                  key={post.url}
+                  href={post.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group flex items-start justify-between gap-2.5 rounded-xl p-2.5 transition hover:bg-sky-50/80 active:scale-[0.99]"
+                >
+                  <div className="min-w-0 space-y-1">
+                    {idx === 0 ? (
+                      <span className="inline-block rounded-md bg-sky-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                        နောက်ဆုံးရ Post
+                      </span>
+                    ) : null}
+                    <p className="line-clamp-3 text-xs sm:text-sm font-extrabold leading-snug text-slate-900 group-hover:text-sky-700">
+                      {post.title}
                     </p>
-                    <a
-                      href="https://www.facebook.com/share/1SsAyDh4tb/"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[#1877f2] px-4 py-2 text-xs font-extrabold text-white shadow-sm"
-                    >
-                      <span>Facebook တွင် ဖွင့်ကြည့်ရန်</span>
-                      <ExternalLink className="size-3.5" />
-                    </a>
+                    {post.date ? (
+                      <p className="text-[11px] font-semibold text-slate-500">
+                        {post.date}
+                      </p>
+                    ) : null}
                   </div>
-                </div>
-              ) : (
-                <p className="py-4 text-center text-xs text-slate-600">
-                  အင်တာနက် ချိတ်ဆက်ထားမှသာ တိုက်ရိုက် ဖွင့်ကြည့်နိုင်ပါမည်။
+                  <ExternalLink className="mt-1 size-4 shrink-0 text-sky-600 opacity-80 group-hover:opacity-100" />
+                </a>
+              ))
+            ) : (
+              <div className="flex flex-col items-center justify-center gap-2 py-4 text-center">
+                <p className="text-xs font-semibold text-slate-600">
+                  {weatherLoading
+                    ? "မိုးလေဝသ သတင်း ရယူနေပါသည်..."
+                    : "မိုးလေဝသနှင့်ဇလဗေဒ နောက်ဆုံးရ သတင်းများကို ဝင်ရောက်ဖတ်ရှုနိုင်ပါသည်။"}
                 </p>
-              )}
-            </div>
-          ) : null}
+                <a
+                  href={MOT_WEATHER_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-sky-600 px-4 py-1.5 text-xs font-extrabold text-white shadow-xs hover:bg-sky-700"
+                >
+                  <span>မိုးလေဝသ သတင်း ဖတ်ရှုရန်</span>
+                  <ExternalLink className="size-3.5" />
+                </a>
+              </div>
+            )}
+          </div>
         </section>
 
         {/* 9. လမ်းညွှန် & ကြော်ငြာ (မြို့နာမည် ၂ ကွက်တွဲ Grid နှင့် ထိကြည့်မှ Post များ ပေါ်မည့်ပုံစံ) */}
