@@ -509,6 +509,7 @@ function Home() {
   const [playingWeatherVideoId, setPlayingWeatherVideoId] = useState<string | null>(null);
   const [playingMrtv4, setPlayingMrtv4] = useState(false);
   const [mrtv4Expanded, setMrtv4Expanded] = useState(false);
+  const [openStarlinkCard, setOpenStarlinkCard] = useState(false);
   const [playingBbcVideoId, setPlayingBbcVideoId] = useState<string | null>(null);
   const [playingCniVideoId, setPlayingCniVideoId] = useState<string | null>(null);
   const [fallbackCniVideo, setFallbackCniVideo] = useState<WeatherVideoItem | null>(
@@ -2277,7 +2278,7 @@ function Home() {
           </section>
         ) : null}
 
-        {/* 16. MRTV-4 Live (TikTok Post အောက်ဆုံး — အထဲမှာ ရွှေ့ကြည့်လို့ရပြီး မြင်ကွင်းရှင်းအောင် ပြင်ထားသည်) */}
+        {/* 16. MRTV-4 Live (TikTok Post အောက် — အထဲမှာ ရွှေ့ကြည့်လို့ရပြီး မြင်ကွင်းရှင်းအောင် ပြင်ထားသည်) */}
         <section className="overflow-hidden rounded-2xl border border-indigo-200/90 bg-white shadow-sm">
           <div className="p-3 space-y-2.5">
             {playingMrtv4 ? (
@@ -2379,6 +2380,60 @@ function Home() {
                 <ExternalLink className="size-3" />
               </a>
             </div>
+          </div>
+        </section>
+
+        {/* 17. STARLINK wifiကုတ် ဒေတာကျန်ကြည့်ရန် (MRTV-4 အောက်ဆုံး အရောင်အလှ — စာသားသက်သက်) */}
+        <section className="overflow-hidden rounded-3xl border border-cyan-300/80 bg-gradient-to-r from-fuchsia-600 via-indigo-600 to-cyan-500 p-[2px] shadow-lg shadow-indigo-900/20">
+          <div className="rounded-[22px] bg-slate-950/95 p-4 text-white">
+            <button
+              type="button"
+              onClick={() => setOpenStarlinkCard((v) => !v)}
+              className="flex w-full items-center justify-between gap-3 text-left transition active:scale-[0.99]"
+            >
+              <span className="bg-gradient-to-r from-amber-200 via-pink-300 to-cyan-200 bg-clip-text text-sm sm:text-base font-extrabold leading-snug text-transparent">
+                STARLINK wifiကုတ်ဒေတာကျန်ကြည့်ရန်
+              </span>
+              <span className="shrink-0 rounded-full bg-gradient-to-r from-amber-400 via-pink-500 to-cyan-400 px-3 py-1 text-[11px] font-extrabold text-slate-950 shadow-xs">
+                {openStarlinkCard ? "ပိတ်ရန်" : "ဖွင့်ကြည့်ရန်"}
+              </span>
+            </button>
+
+            {openStarlinkCard ? (
+              <div className="mt-3.5 space-y-3 border-t border-white/15 pt-3.5 text-xs sm:text-sm leading-relaxed">
+                <div className="space-y-1 rounded-2xl border border-white/10 bg-white/5 p-3">
+                  <p className="font-extrabold text-amber-200">
+                    Ruijie စက်များအတွက်
+                  </p>
+                  <p className="break-all font-bold text-cyan-300">
+                    <a
+                      href="http://10.44.77.240:2060/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="active:opacity-70"
+                    >
+                      http://10.44.77.240:2060/
+                    </a>
+                  </p>
+                </div>
+
+                <div className="space-y-1 rounded-2xl border border-white/10 bg-white/5 p-3">
+                  <p className="font-extrabold text-pink-200">
+                    Mirko wifi စက်များအတွက်
+                  </p>
+                  <p className="break-all font-bold text-cyan-300">
+                    <a
+                      href="https://router-network.com/ip/192-168-88-1"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="active:opacity-70"
+                    >
+                      https://router-network.com/ip/192-168-88-1
+                    </a>
+                  </p>
+                </div>
+              </div>
+            ) : null}
           </div>
         </section>
       </main>
