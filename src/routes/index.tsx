@@ -503,6 +503,7 @@ function Home() {
   );
   const [weatherLoading, setWeatherLoading] = useState(false);
   const [playingWeatherVideoId, setPlayingWeatherVideoId] = useState<string | null>(null);
+  const [playingMrtv4, setPlayingMrtv4] = useState(false);
   const [playingBbcVideoId, setPlayingBbcVideoId] = useState<string | null>(null);
   const [playingMnjVideoId, setPlayingMnjVideoId] = useState<string | null>(null);
   const [playingVomVideoId, setPlayingVomVideoId] = useState<string | null>(null);
@@ -2118,53 +2119,82 @@ function Home() {
           </section>
         ) : null}
 
-        {/* 16. MRTV-4 Live (TikTok Post အောက်ဆုံးမှာ ထည့်သွင်းထားသည်) */}
+        {/* 16. MRTV-4 Live (TikTok Post အောက်ဆုံး — YouTube Video Card ပုံစံ နှိပ်ဖွင့်ကြည့်နိုင်ရန်) */}
         <section className="overflow-hidden rounded-2xl border border-indigo-200/90 bg-white shadow-sm">
-          <div className="flex items-center justify-between gap-2.5 bg-gradient-to-r from-indigo-50 via-blue-50/70 to-sky-50/60 px-4 py-3 border-b border-indigo-100">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-blue-700 text-white shadow-xs">
-                <Tv className="size-5" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1 rounded-md bg-rose-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
-                    <span className="size-1.5 rounded-full bg-white animate-pulse" />
-                    LIVE
-                  </span>
-                  <h2 className="truncate text-sm sm:text-base font-extrabold text-indigo-950">
-                    MRTV-4 Live
-                  </h2>
+          <div className="p-3 space-y-2.5">
+            {playingMrtv4 ? (
+              <div className="space-y-2">
+                <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black shadow-inner">
+                  <iframe
+                    title="MRTV-4 Live"
+                    src={MRTV4_LIVE_URL}
+                    className="h-full w-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+                    allowFullScreen
+                  />
                 </div>
-                <p className="truncate text-[11px] font-semibold text-indigo-700">
-                  24-Hour TV Channel · တိုက်ရိုက် ကြည့်ရှုရန်
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPlayingMrtv4(false)}
+                    className="rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-700"
+                  >
+                    ပိတ်ရန်
+                  </button>
+                  <a
+                    href={MRTV4_LIVE_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 underline"
+                  >
+                    <span>PyonePlay တွင် တိုက်ရိုက်ဖွင့်ရန်</span>
+                    <ExternalLink className="size-3" />
+                  </a>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setPlayingMrtv4(true)}
+                className="group relative block aspect-video w-full overflow-hidden rounded-xl bg-gradient-to-br from-indigo-950 via-blue-900 to-slate-900 shadow-xs focus:outline-none"
+              >
+                <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-white">
+                  <div className="flex size-14 items-center justify-center rounded-full bg-indigo-600 text-white shadow-lg transition group-hover:scale-110">
+                    <Play className="ml-0.5 size-7 fill-white" />
+                  </div>
+                  <span className="text-sm font-extrabold tracking-wide">
+                    MRTV-4 LIVE TV
+                  </span>
+                </div>
+                <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-md bg-rose-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white">
+                  <span className="size-1.5 rounded-full bg-white animate-pulse" />
+                  LIVE · MRTV-4
+                </span>
+                <span className="absolute bottom-2.5 right-2.5 rounded-md bg-black/75 px-2 py-0.5 text-[11px] font-bold text-white">
+                  နှိပ်၍ ဖွင့်ကြည့်ရန်
+                </span>
+              </button>
+            )}
+
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="line-clamp-2 text-sm sm:text-base font-extrabold leading-snug text-slate-900">
+                  MRTV-4 Live (24-Hour TV Channel)
+                </h3>
+                <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
+                  pyoneplay.com · ဗီဒီယိုကွက်မပွင့်ပါက ဘေးခလုတ်မှ ဖွင့်ကြည့်ပါ
                 </p>
               </div>
+              <a
+                href={MRTV4_LIVE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex shrink-0 items-center gap-1 rounded-full bg-indigo-600 px-3 py-1.5 text-[11px] font-bold text-white shadow-xs hover:bg-indigo-700"
+              >
+                <span>ကြည့်ရန်</span>
+                <ExternalLink className="size-3" />
+              </a>
             </div>
-
-            <a
-              href={MRTV4_LIVE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-indigo-600 px-3.5 py-1.5 text-xs font-extrabold text-white shadow-xs transition active:scale-95 hover:bg-indigo-700"
-            >
-              <span>ကြည့်ရန်</span>
-              <ExternalLink className="size-3.5" />
-            </a>
-          </div>
-
-          <div className="flex items-center justify-between gap-3 p-3.5">
-            <p className="text-xs font-semibold leading-relaxed text-slate-600">
-              MRTV-4 တိုက်ရိုက် ထုတ်လွှင့်မှုကို ကြည့်ရှုရန် ခလုတ်ကို နှိပ်ပါ။
-            </p>
-            <a
-              href={MRTV4_LIVE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#0d6efd] px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition active:scale-95 hover:bg-[#0b5ed7]"
-            >
-              <Play className="size-3.5 fill-white" />
-              <span>ကြည့်ရန်</span>
-            </a>
           </div>
         </section>
       </main>
