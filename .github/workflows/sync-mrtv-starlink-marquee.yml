@@ -1,0 +1,94 @@
+name: Sync MRTV4-Starlink Marquee
+
+on:
+  schedule:
+    - cron: "*/20 * * * *"
+  workflow_dispatch:
+
+jobs:
+  sync-marquee:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      MARQUEE_ITEMS_JSON: |
+        [
+          {
+            "title": "📢 နောက်ဆုံးရ သတင်းနှင့် အချက်အလက်များ",
+            "url": "",
+            "sort_order": 1
+          },
+          {
+            "title": "📘 Facebook Page ကြည့်ရန်",
+            "url": "https://www.facebook.com/DistrictGuideApp",
+            "sort_order": 2
+          },
+          {
+            "title": "▶️ YouTube Channel ကြည့်ရန်",
+            "url": "https://www.youtube.com/@CNITVChannel",
+            "sort_order": 3
+          },
+          {
+            "title": "🎵 TikTok ကြည့်ရန်",
+            "url": "https://www.tiktok.com/@mohnyin.com",
+            "sort_order": 4
+          },
+          {
+            "title": "🌐 Website ကြည့်ရန်",
+            "url": "https://kowinsoe-web.github.io/mohnyin/",
+            "sort_order": 5
+          }
+        ]
+    steps:
+      - name: Sync marquee items to Supabase update_news
+        run: |
+          python3 - <<'EOF'
+          import json
+          import os
+          import urllib.request
+
+          url = os.environ["SUPABASE_URL"].rstrip("/")
+          key = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
+          items = json.loads(os.environ["MARQUEE_ITEMS_JSON"])
+
+          headers = {
+              "apikey": key,
+              "Authorization": f"Bearer {key}",
+              "Content-Type": "application/json",
+              "Prefer": "return=representation",
+          }
+
+          # Delete previous workflow-synced marquee rows
+          del_req = urllib.request.Request(
+              f"{url}/rest/v1/update_news?title_color=eq.mrtv_starlink_marquee",
+              method="DELETE",
+              headers=headers,
+          )
+          with urllib.request.urlopen(del_req, timeout=30) as resp:
+              resp.read()
+
+          rows = []
+          for idx, item in enumerate(items, start=1):
+              title = str(item.get("title", "")).strip()
+              if not title:
+                  continue
+              rows.append({
+                  "title": title,
+                  "title_color": "mrtv_starlink_marquee",
+                  "content": "",
+                  "website_url": str(item.get("url", "")).strip(),
+                  "audio_url": "",
+                  "sort_order": int(item.get("sort_order", idx)),
+                  "is_visible": True,
+              })
+
+          if rows:
+              ins_req = urllib.request.Request(
+                  f"{url}/rest/v1/update_news",
+                  data=json.dumps(rows).encode("utf-8"),
+                  method="POST",
+                  headers=headers,
+              )
+              with urllib.request.urlopen(ins_req, timeout=30) as resp:
+                  print("Synced count:", len(json.loads(resp.read().decode("utf-8"))))
+          EOF
