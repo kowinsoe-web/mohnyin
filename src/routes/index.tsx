@@ -1,40 +1,47 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import {
   Eye,
   RefreshCw,
-  Wifi,
-  WifiOff,
   ShoppingBag,
   Megaphone,
   Phone,
   Ticket,
+  Bot,
   TrainFront,
   Bus,
-  MapPin,
-  Search,
+  Compass,
+  Globe,
+  Blocks,
+  Trees,
+  LandPlot,
   Coins,
   Zap,
   Fuel,
-  LandPlot,
+  Cake,
+  Navigation,
+  Percent,
+  Dices,
+  Users,
+  KeyRound,
+  Truck,
+  Star,
   Scale,
+  Flame,
   Laptop,
   Smartphone,
-  Flame,
-  Calculator,
-  ChevronRight,
+  Search,
   Download,
-  Clock,
-  CalendarDays,
-  Volume2,
+  ChevronRight,
   ExternalLink,
-  Copy,
-  Share2,
-  X,
-  Facebook,
-  Archive,
-  Compass,
+  Calendar,
+  Clock,
+  Calculator,
+  MessageCircle,
+  MapPin,
+  Volume2,
   Play,
+  X,
   CloudRain,
   Maximize2,
   Minimize2,
@@ -49,141 +56,124 @@ import {
   subscribeNotifications,
   type AppBundle,
 } from "@/lib/data";
+import { fetchTravelPosts, type TravelPost } from "@/lib/travel";
+import { TRAVEL_TOWNS, OTHER_TOWN, townOf, phoneLink } from "@/lib/travel-rules";
+import { listOutbox } from "@/lib/outbox";
 import { useCached, useOnline, useHydrated, readCache, writeCache } from "@/lib/offline";
 import { useVersionCheck } from "@/lib/version";
 import { mmNum } from "@/lib/mm";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Splash } from "@/components/app/Splash";
 import { MarqueeBar } from "@/components/app/MarqueeBar";
 import { ScheduleSection } from "@/components/app/ScheduleSection";
 import { LiveBoard } from "@/components/app/LiveBoard";
 import { NotificationsBell } from "@/components/app/NotificationsSection";
+import { orderedSections } from "@/lib/section-rules";
 import { AudioSection } from "@/components/app/AudioSection";
 import { RouteNewsSection } from "@/components/app/RouteNewsSection";
+import type { UpdateNewsItem } from "@/components/app/UpdateNewsPage";
 
 export const Route = createFileRoute("/")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "မိုးညှင်း-မြစ်ကြီးနား-မိုးညှင်းရထားခရီးစဥ် | အချိန်ဇယားနှင့် လက်မှတ်ခ" },
+      { title: "မိုးညှင်း ရထားခရီးစဉ် | အချိန်ဇယားနှင့် လက်မှတ်ခ" },
       {
         name: "description",
         content:
-          "မိုးညှင်း-မြစ်ကြီးနား-မိုးညှင်းရထားခရီးစဥ် အချိန်ဇယား၊ လက်မှတ်ခ၊ DEMU နှင့် အဝေးပြေး ယာဉ်လိုင်းအချိန်ဇယား။",
+          "မိုးညှင်း ရထားအချိန်ဇယား၊ လက်မှတ်ခ၊ DEMU နှင့် အဝေးပြေး ယာဉ်လိုင်းအချိန်ဇယား။",
       },
-      { property: "og:title", content: "မိုးညှင်း-မြစ်ကြီးနား-မိုးညှင်းရထားခရီးစဥ် | အချိန်ဇယားနှင့် လက်မှတ်ခ" },
+      { property: "og:title", content: "မိုးညှင်း ရထားခရီးစဉ် | အချိန်ဇယားနှင့် လက်မှတ်ခ" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       {
         property: "og:description",
-        content: "မိုးညှင်း-မြစ်ကြီးနား-မိုးညှင်းရထားခရီးစဥ် အချိန်ဇယား၊ လက်မှတ်ခ၊ DEMU နှင့် အဝေးပြေး ယာဉ်လိုင်းအချိန်ဇယား။",
+        content: "မိုးညှင်း ရထားအချိန်ဇယား၊ လက်မှတ်ခ၊ DEMU နှင့် အဝေးပြေး ယာဉ်လိုင်းအချိန်ဇယား။",
       },
     ],
   }),
   component: Home,
 });
 
-const FB_PAGE_URL = "https://www.facebook.com/DistrictGuideApp";
-const GUIDE_FB_PLUGIN_SRC = `https://www.facebook.com/plugins/page.php?href=${encodeURIComponent(
-  FB_PAGE_URL
-)}&tabs=timeline&width=500&height=380&small_header=true&adapt_container_width=true&hide_cover=true&show_facepile=false`;
+type AppRoutePath =
+  | "/demu"
+  | "/bus"
+  | "/travel"
+  | "/public-voice"
+  | "/shopping"
+  | "/phones"
+  | "/lottery"
+  | "/ask-ai"
+  | "/calculations"
+  | "/world-clock"
+  | "/eye-check"
+  | "/brick-calculator"
+  | "/wood-calculator"
+  | "/land-calculator"
+  | "/gold-calculator"
+  | "/electricity-calculator"
+  | "/fuel-calculator"
+  | "/age-calculator"
+  | "/trip-calculator"
+  | "/interest-calculator"
+  | "/lucky-draw"
+  | "/team-divider"
+  | "/password-generator"
+  | "/driver-ledger"
+  | "/law-sections"
+  | "/pc-guide"
+  | "/mobile-operators"
+  | "/update-news";
 
-const LATEST_FB_POST_PAGE_URL = "https://www.facebook.com/profile.php?id=61578909734862";
-const LATEST_FB_POST_PLUGIN_SRC = `https://www.facebook.com/plugins/page.php?href=${encodeURIComponent(
-  LATEST_FB_POST_PAGE_URL
-)}&tabs=timeline&width=500&height=380&small_header=true&adapt_container_width=true&hide_cover=true&show_facepile=false`;
-
-const PADAMYAR_FM_LIVE_URL = "https://padamyarfm.com.mm/";
-const MRTV4_LIVE_URL = "https://www.pyoneplay.com/livetv/01gt74kf63194hkch7pbsp46he";
-
-const MOEZALA_WEB_URL = "https://www.moezala.gov.mm";
-const WEATHER_YT_CHANNEL_URL = "https://www.youtube.com/@studiodmh9534/videos";
-const WEATHER_CACHE_KEY = "dmh-weather-latest-yt-v2";
-
-const CNI_YT_CHANNEL_URL = "https://www.youtube.com/@CNITVChannel/videos";
-const CNI_CACHE_KEY = "cni-tv-latest-yt-v1";
-
-type WeatherVideoItem = {
-  title: string;
-  date: string;
-  url: string;
-  videoId: string;
-  thumbnail: string;
+type GridNavItem = {
+  key: string;
+  to: AppRoutePath;
+  label: string;
+  icon: LucideIcon;
 };
 
-const DEFAULT_WEATHER_VIDEO: WeatherVideoItem = {
-  title: "၁၆-၁၂-၂၀၂၆ ရက်နေ့ နံနက် ၇ နာရီအချိန် မိုးလေဝသ သတင်း",
-  date: "16 ဒီဇင်ဘာ",
-  url: "https://www.youtube.com/watch?v=07ExmqoyV9w",
-  videoId: "07ExmqoyV9w",
-  thumbnail: "https://i.ytimg.com/vi/07ExmqoyV9w/hqdefault.jpg",
-};
-
-const LATEST_NEWS_LIMIT = 20;
-
-type BreakingNewsItem = {
-  id: string;
-  title: string;
-  title_color: string;
-  content: string;
-  website_url: string;
-  audio_url: string;
-  sort_order: number;
-  is_visible: boolean;
-  created_at?: string;
-};
-
-type TravelGuidePost = {
-  id: string;
-  town: string;
-  category: string;
-  title: string;
-  content: string;
-  phones: string[];
-  website_url?: string;
-  image_url?: string;
-};
-
-const DEFAULT_TOWN_ORDER = [
-  "မြစ်ကြီးနား",
-  "မိုးကောင်း",
-  "ဖားကန့်",
-  "ဟိုပင်",
-  "မိုးညှင်း",
-  "ဗန်းမော်",
-];
-
-const BREAKING_CACHE_KEY = "update-news-items-v2";
-const TRAVEL_GUIDE_CACHE_KEY = "home-travel-guides-v2";
-
-const HEADLINE_CARD_STYLES: Record<
+const SECTION_LINKS: Record<
   string,
-  { card: string; ring: string; header: string }
+  {
+    to: AppRoutePath;
+    icon: LucideIcon;
+    shortLabel?: string;
+  }
 > = {
-  fuchsia: {
-    card: "border-rose-200 bg-gradient-to-br from-rose-50 to-red-50/70 text-rose-800",
-    ring: "ring-2 ring-rose-500",
-    header: "from-red-600 to-rose-600",
-  },
-  emerald: {
-    card: "border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50/70 text-emerald-800",
-    ring: "ring-2 ring-emerald-500",
-    header: "from-emerald-600 to-teal-600",
-  },
-  amber: {
-    card: "border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50/70 text-amber-900",
-    ring: "ring-2 ring-amber-500",
-    header: "from-amber-600 to-orange-600",
-  },
-  blue: {
-    card: "border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50/70 text-blue-900",
-    ring: "ring-2 ring-blue-500",
-    header: "from-blue-600 to-indigo-600",
-  },
-  rainbow: {
-    card: "border-purple-200 bg-gradient-to-br from-purple-50 to-pink-50/70 text-purple-900",
-    ring: "ring-2 ring-purple-500",
-    header: "from-purple-600 to-pink-600",
-  },
+  phones: { to: "/phones", icon: Phone, shortLabel: "ဖုန်းနံပါတ်များ" },
+  voice: { to: "/public-voice", icon: Megaphone, shortLabel: "ပြည်သူ့အသံ" },
+  shopping: { to: "/shopping", icon: ShoppingBag, shortLabel: "ဈေးရောင်း / ဝယ်" },
+  breaking_news: { to: "/update-news", icon: Flame, shortLabel: "BREAKING NEWS" },
+  lottery: { to: "/lottery", icon: Ticket, shortLabel: "ထီတိုက်ရန်" },
+  mobile_operators: { to: "/mobile-operators", icon: Smartphone, shortLabel: "အော်ပရေတာ" },
+  gold_calculator: { to: "/gold-calculator", icon: Coins, shortLabel: "ရွှေဈေးတွက်" },
+  electricity_calculator: { to: "/electricity-calculator", icon: Zap, shortLabel: "မီတာခတွက်" },
+  fuel_calculator: { to: "/fuel-calculator", icon: Fuel, shortLabel: "စက်သုံးဆီ" },
+  land_calculator: { to: "/land-calculator", icon: LandPlot, shortLabel: "မြေတိုင်းတွက်" },
+  law_sections: { to: "/law-sections", icon: Scale, shortLabel: "ဥပဒေရေးရာ" },
+  pc_guide: { to: "/pc-guide", icon: Laptop, shortLabel: "PC လမ်းညွှန်" },
+  calculations: { to: "/calculations", icon: Calculator, shortLabel: "တွက်နည်းစုံ" },
+  demu: { to: "/demu", icon: TrainFront, shortLabel: "DEMU ရထား" },
+  bus: { to: "/bus", icon: Bus, shortLabel: "အဝေးပြေးကား" },
+  ask_ai: { to: "/ask-ai", icon: Bot, shortLabel: "AI နဲ့ရှာပါ" },
+  driver_ledger: { to: "/driver-ledger", icon: Truck, shortLabel: "ကားဆရာမှတ်တမ်း" },
+  world_clock: { to: "/world-clock", icon: Globe, shortLabel: "ကမ္ဘာ့နာရီ" },
+  eye_check: { to: "/eye-check", icon: Eye, shortLabel: "မျက်စိစစ်ဆေး" },
+  brick_calculator: { to: "/brick-calculator", icon: Blocks, shortLabel: "အုတ်နံရံတွက်" },
+  wood_calculator: { to: "/wood-calculator", icon: Trees, shortLabel: "သစ်တန်ဖိုးတွက်" },
+  age_calculator: { to: "/age-calculator", icon: Cake, shortLabel: "အသက်တွက်" },
+  trip_calculator: { to: "/trip-calculator", icon: Navigation, shortLabel: "ခရီးအကွာအဝေး" },
+  interest_calculator: { to: "/interest-calculator", icon: Percent, shortLabel: "အတိုးနှုန်းတွက်" },
+  lucky_draw: { to: "/lucky-draw", icon: Dices, shortLabel: "မဲနှိုက်ခြင်း" },
+  team_divider: { to: "/team-divider", icon: Users, shortLabel: "အဖွဲ့ခွဲ & ဦးဆောင်" },
+  password_generator: { to: "/password-generator", icon: KeyRound, shortLabel: "Password ထုတ်" },
 };
 
 const SERVICE_COLOR_PALETTE = [
@@ -237,127 +227,112 @@ const SERVICE_COLOR_PALETTE = [
   },
 ];
 
+const COUNT_CACHE_KEY = "home-section-counts-v1";
+const STARRED_KEYS_CACHE = "home-starred-services-v1";
+const HOME_NEWS_CACHE_KEY = "home-breaking-news-preview-v2";
+type SectionCounts = Record<string, number>;
+
+const FB_DISTRICT_GUIDE_URL = "https://www.facebook.com/DistrictGuideApp";
+const FB_ELECTRICITY_URL = "https://www.facebook.com/profile.php?id=61578909734862";
+const PADAMYAR_FM_LIVE_URL = "https://padamyarfm.com.mm/";
+const MRTV4_LIVE_URL = "https://www.pyoneplay.com/livetv/01gt74kf63194hkch7pbsp46he";
+
+const MOEZALA_WEB_URL = "https://www.moezala.gov.mm";
+const WEATHER_YT_CHANNEL_URL = "https://www.youtube.com/@studiodmh9534/videos";
+const WEATHER_CACHE_KEY = "dmh-weather-latest-yt-v2";
+
+type WeatherVideoItem = {
+  title: string;
+  date: string;
+  url: string;
+  videoId: string;
+  thumbnail: string;
+};
+
+const DEFAULT_WEATHER_VIDEO: WeatherVideoItem = {
+  title: "၁၆-၁၂-၂၀၂၆ ရက်နေ့ နံနက် ၇ နာရီအချိန် မိုးလေဝသ သတင်း",
+  date: "16 ဒီဇင်ဘာ",
+  url: "https://www.youtube.com/watch?v=07ExmqoyV9w",
+  videoId: "07ExmqoyV9w",
+  thumbnail: "https://i.ytimg.com/vi/07ExmqoyV9w/hqdefault.jpg",
+};
+
+function fbPageEmbedSrc(pageUrl: string): string {
+  const encoded = encodeURIComponent(pageUrl);
+  return `https://www.facebook.com/plugins/page.php?href=${encoded}&tabs=timeline&width=360&height=430&small_header=false&adapt_container_width=true&hide_cover=false&show_facepile=false`;
+}
+
 function normalizeExternalUrl(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return "";
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  return `https://${trimmed}`;
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
 }
 
 function extractYouTubeId(url: string): string {
-  if (!url) return "";
-  const m = url.match(/(?:v=|\/embed\/|youtu\.be\/|\/shorts\/)([a-zA-Z0-9_-]{11})/);
-  return m ? m[1] : "";
+  const match = url.match(/(?:v=|\/embed\/|youtu\.be\/|\/shorts\/)([a-zA-Z0-9_-]{11})/);
+  return match?.[1] ?? "";
 }
 
 function extractTikTokId(url: string): string {
   if (!url) return "";
-  const m = url.match(/\/(?:video|photo)\/(\d+)/);
-  return m ? m[1] : "";
+  const match = url.match(/\/(?:video|photo)\/(\d+)/);
+  return match?.[1] ?? "";
 }
 
-function isValidMyanmarPhone(raw: string): boolean {
-  const digits = raw.replace(/\D/g, "");
-  if (digits.length < 7 || digits.length > 13) return false;
-  if (/^0+$/.test(digits)) return false;
-  return true;
+const MM_DIGITS = "၀၁၂၃၄၅၆၇၈၉";
+const toLatinDigits = (s: string) => s.replace(/[၀-၉]/g, (d) => String(MM_DIGITS.indexOf(d)));
+const cleanTel = (n: string) => toLatinDigits(n).replace(/[^0-9+]/g, "");
+
+const LINK_OR_PHONE_REGEX =
+  /(https?:\/\/[^\s<>"'）】」]+|www\.[^\s<>"'）】」]+|(?:m\.|web\.|www\.)?(?:facebook\.com|fb\.com|fb\.watch|fb\.me|tiktok\.com|vt\.tiktok\.com|vm\.tiktok\.com)\/[^\s<>"'）】」]+|(?:\+?959|09|\+?၉၅၉|၀၉)[0-9၀-၉\-\s]{6,13})/g;
+
+function ClickablePostText({ text }: { text: string }) {
+  const parts = text.split(LINK_OR_PHONE_REGEX);
+  return (
+    <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-relaxed text-foreground">
+      {parts.map((part, idx) => {
+        if (!part) return null;
+
+        const isUrl =
+          !/\s/.test(part) &&
+          /^(?:https?:\/\/|www\.|(?:m\.|web\.|www\.)?(?:facebook\.com|fb\.com|fb\.watch|fb\.me|tiktok\.com|vt\.tiktok\.com|vm\.tiktok\.com)\/)/i.test(
+            part
+          );
+        if (isUrl) {
+          const href = /^https?:\/\//i.test(part) ? part : `https://${part}`;
+          return (
+            <a
+              key={idx}
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="break-all font-bold text-blue-600 underline decoration-blue-500/80 underline-offset-2 active:opacity-75"
+            >
+              {part}
+            </a>
+          );
+        }
+
+        const isOnlyPhoneChars = /^(?:\+?959|09|\+?၉၅၉|၀၉)[0-9၀-၉\-\s]+$/.test(part.trim());
+        const digitsOnly = cleanTel(part);
+        if (isOnlyPhoneChars && digitsOnly.length >= 9 && digitsOnly.length <= 13) {
+          return (
+            <a
+              key={idx}
+              href={`tel:${digitsOnly}`}
+              className="inline-flex items-center gap-1 rounded bg-emerald-100/80 px-1.5 py-0.5 font-bold text-emerald-800 underline decoration-emerald-600/80 underline-offset-2 active:opacity-75"
+            >
+              <Phone className="inline size-3" />
+              {part.trim()}
+            </a>
+          );
+        }
+
+        return <Fragment key={idx}>{part}</Fragment>;
+      })}
+    </p>
+  );
 }
-
-function extractValidPhones(rawPhoneField: unknown, content: string): string[] {
-  const found: string[] = [];
-  const addIfValid = (candidate: string) => {
-    const clean = candidate.trim();
-    if (!isValidMyanmarPhone(clean)) return;
-    const normalizedDigits = clean.replace(/\D/g, "");
-    if (!found.some((existing) => existing.replace(/\D/g, "") === normalizedDigits)) {
-      found.push(clean);
-    }
-  };
-
-  if (rawPhoneField) {
-    const parts = String(rawPhoneField).split(/[,/|\n]+/);
-    for (const part of parts) addIfValid(part);
-  }
-
-  const phoneRegex = /(?:\+?95|09)[\s-]?\d(?:[\s-]?\d){6,9}/g;
-  const matches = content.match(phoneRegex);
-  if (matches) {
-    for (const m of matches) addIfValid(m);
-  }
-
-  return found;
-}
-
-function renderTextWithLinks(text: string) {
-  const urlRegex = /(https?:\/\/[^\s]+)/g;
-  const parts = text.split(urlRegex);
-  return parts.map((part, idx) => {
-    if (/^https?:\/\//i.test(part)) {
-      return (
-        <a
-          key={idx}
-          href={part}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-[#0d6efd] underline break-all font-semibold"
-        >
-          {part}
-        </a>
-      );
-    }
-    return <Fragment key={idx}>{part}</Fragment>;
-  });
-}
-
-type GridMenuItem = {
-  key: string;
-  to:
-    | "/demu"
-    | "/bus"
-    | "/travel"
-    | "/phones"
-    | "/public-voice"
-    | "/shopping"
-    | "/update-news"
-    | "/mobile-operators"
-    | "/lottery"
-    | "/ask-ai"
-    | "/gold-calculator"
-    | "/electricity-calculator"
-    | "/fuel-calculator"
-    | "/land-calculator"
-    | "/law-sections"
-    | "/pc-guide"
-    | "/calculations";
-  label: string;
-  icon: LucideIcon;
-};
-
-const FREQUENT_ITEMS: GridMenuItem[] = [
-  { key: "phones", to: "/phones", label: "ဖုန်းနံပါတ်များ", icon: Phone },
-  { key: "voice", to: "/public-voice", label: "ပြည်သူ့အသံ", icon: Megaphone },
-  { key: "shopping", to: "/shopping", label: "ဈေးရောင်း/ဝယ်", icon: ShoppingBag },
-  { key: "news", to: "/update-news", label: "BREAKING NEWS", icon: Flame },
-  { key: "lottery", to: "/lottery", label: "ထီတိုက်ရန်", icon: Ticket },
-  { key: "operators", to: "/mobile-operators", label: "အော်ပရေတာ", icon: Smartphone },
-  { key: "gold", to: "/gold-calculator", label: "ရွှေဈေးတွက်", icon: Coins },
-  { key: "meter", to: "/electricity-calculator", label: "မီတာခတွက်", icon: Zap },
-  { key: "fuel", to: "/fuel-calculator", label: "စက်သုံးဆီ", icon: Fuel },
-  { key: "land", to: "/land-calculator", label: "မြေတိုင်းတွက်", icon: LandPlot },
-  { key: "law", to: "/law-sections", label: "ဥပဒေရေးရာ", icon: Scale },
-  { key: "pc", to: "/pc-guide", label: "PC လမ်းညွှန်", icon: Laptop },
-  { key: "more", to: "/calculations", label: "တွက်နည်းစုံ", icon: Calculator },
-];
-
-const MM_DAYS = [
-  "တနင်္ဂနွေနေ့",
-  "တနင်္လာနေ့",
-  "အင်္ဂါနေ့",
-  "ဗုဒ္ဓဟူးနေ့",
-  "ကြာသပတေးနေ့",
-  "သောကြာနေ့",
-  "စနေနေ့",
-];
 
 const MM_MONTHS = [
   "ဇန်နဝါရီ",
@@ -374,49 +349,96 @@ const MM_MONTHS = [
   "ဒီဇင်ဘာ",
 ];
 
-function getMonthKey(iso?: string): string {
-  if (!iso) return "unknown";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "unknown";
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  return `${y}-${m}`;
+const MM_DAYS = [
+  "တနင်္ဂနွေနေ့",
+  "တနင်္လာနေ့",
+  "အင်္ဂါနေ့",
+  "ဗုဒ္ဓဟူးနေ့",
+  "ကြာသပတေးနေ့",
+  "သောကြာနေ့",
+  "စနေနေ့",
+];
+
+function getMyanmarClock(now: Date) {
+  const utc = now.getTime() + now.getTimezoneOffset() * 60_000;
+  const mm = new Date(utc + 6.5 * 3600_000);
+  const h = mm.getHours();
+  const m = String(mm.getMinutes()).padStart(2, "0");
+  const s = String(mm.getSeconds()).padStart(2, "0");
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  const period =
+    h < 12 ? "နံနက်" : h < 16 ? "မွန်းလွဲ" : h < 19 ? "ညနေ" : "ည";
+  const greeting =
+    h < 12
+      ? "မင်္ဂလာ နံနက်ခင်းပါ"
+      : h < 17
+        ? "မင်္ဂလာ နေ့လယ်ခင်းပါ"
+        : "မင်္ဂလာ ညနေခင်းပါ";
+
+  const timeText = `${mmNum(String(h12).padStart(2, "0"))}:${mmNum(m)}:${mmNum(s)} ${period}`;
+  const dateText = `${mmNum(String(mm.getDate()))} ${MM_MONTHS[mm.getMonth()]} ${mmNum(String(mm.getFullYear()))} · ${MM_DAYS[mm.getDay()]}`;
+  const monthYear = `${MM_MONTHS[mm.getMonth()]} ${mmNum(String(mm.getFullYear()))}`;
+
+  return { greeting, timeText, dateText, monthYear };
 }
 
-function formatMonthLabel(monthKey: string): string {
-  if (monthKey === "unknown") return "အခြားမှတ်တမ်း";
-  const [yStr, mStr] = monthKey.split("-");
-  const mIdx = Number(mStr) - 1;
-  const monthName = MM_MONTHS[mIdx] ?? mStr;
-  return `${monthName} ${mmNum(yStr)}`;
+function formatShortNewsDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return `${mmNum(String(date.getDate()))} ${MM_MONTHS[date.getMonth()]}`;
 }
 
-function formatShortMmDate(iso?: string): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  const day = mmNum(String(d.getDate()));
-  const month = MM_MONTHS[d.getMonth()];
-  return `${day} ${month}`;
+function sortNewsItems(list: UpdateNewsItem[]): UpdateNewsItem[] {
+  return [...list].sort((a, b) => {
+    const aStar = (a.sort_order ?? 0) > 0 ? 1 : 0;
+    const bStar = (b.sort_order ?? 0) > 0 ? 1 : 0;
+    if (aStar !== bStar) return bStar - aStar;
+    const aTime = a.created_at ? new Date(a.created_at).getTime() : 0;
+    const bTime = b.created_at ? new Date(b.created_at).getTime() : 0;
+    return bTime - aTime;
+  });
 }
 
-function formatMyanmarClock(d: Date) {
-  let h = d.getHours();
-  const m = String(d.getMinutes()).padStart(2, "0");
-  const s = String(d.getSeconds()).padStart(2, "0");
-  const period = h < 12 ? "နံနက်" : h < 17 ? "မွန်းလွဲ" : "ည";
-  h = h % 12;
-  if (h === 0) h = 12;
-  const hh = String(h).padStart(2, "0");
-  return `${mmNum(`${hh}:${m}:${s}`)} ${period}`;
+async function fetchExactCount(table: string): Promise<number> {
+  const { count, error } = await (supabase.from(table as never) as unknown as {
+    select: (cols: string, opts: { count: "exact"; head: boolean }) => Promise<{ count: number | null; error: unknown }>;
+  }).select("*", { count: "exact", head: true });
+  if (error || typeof count !== "number") return 0;
+  return count;
 }
 
-function formatMyanmarDate(d: Date) {
-  const day = mmNum(String(d.getDate()));
-  const month = MM_MONTHS[d.getMonth()];
-  const year = mmNum(String(d.getFullYear()));
-  const weekday = MM_DAYS[d.getDay()];
-  return `${day} ${month} ${year} · ${weekday}`;
+async function fetchSectionCounts(): Promise<SectionCounts> {
+  const [shopping, voice, phones, bus, travel, estate, demu, lottery, askAi, outbox] = await Promise.all([
+    fetchExactCount("shopping_posts"),
+    fetchExactCount("voice_posts"),
+    fetchExactCount("phone_contacts"),
+    fetchExactCount("bus_posts"),
+    fetchExactCount("travel_posts"),
+    fetchExactCount("estate_listings"),
+    fetchExactCount("demu_schedules"),
+    fetchExactCount("lottery_results"),
+    fetchExactCount("ai_questions"),
+    listOutbox().catch(() => []),
+  ]);
+
+  const pendingBySection: Record<string, number> = {
+    shopping: outbox.filter((i) => i.kind === "shopping_post").length,
+    voice: outbox.filter((i) => i.kind === "voice_post").length,
+    phones: outbox.filter((i) => i.kind === "phone_contact").length,
+    bus: outbox.filter((i) => i.kind === "bus_post").length,
+    travel: outbox.filter((i) => i.kind === "travel_post" || i.kind === "estate_listing").length,
+  };
+
+  return {
+    shopping: shopping + pendingBySection.shopping,
+    voice: voice + pendingBySection.voice,
+    phones: phones + pendingBySection.phones,
+    bus: bus + pendingBySection.bus,
+    travel: travel + estate + pendingBySection.travel,
+    demu,
+    lottery,
+    ask_ai: askAi,
+  };
 }
 
 const EMPTY: AppBundle = {
@@ -437,71 +459,82 @@ const EMPTY: AppBundle = {
   fetchedAt: "",
 };
 
-function getGreeting(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return "မင်္ဂလာ နံနက်ခင်းပါ";
-  if (hour < 17) return "မင်္ဂလာ နေ့လယ်ခင်းပါ";
-  return "မင်္ဂလာ ညချမ်းပါ";
-}
+function CircleServiceItem({
+  item,
+  index,
+  isStarred,
+  onToggleStar,
+}: {
+  item: GridNavItem;
+  index: number;
+  isStarred: boolean;
+  onToggleStar: (key: string, label: string) => void;
+}) {
+  const Icon = item.icon;
+  const palette = SERVICE_COLOR_PALETTE[index % SERVICE_COLOR_PALETTE.length];
 
-function mapRawTravelRows(rows: Record<string, unknown>[]): TravelGuidePost[] {
-  return rows.map((r, idx) => {
-    const title = String(r.title ?? r.business_name ?? r.name ?? `လမ်းညွှန် #${idx + 1}`);
-    const content = String(r.content ?? r.description ?? r.details ?? r.body ?? "");
-    const rawTown = String(r.town ?? r.city ?? r.township ?? r.location ?? "").trim();
-    const matchedTown =
-      rawTown ||
-      DEFAULT_TOWN_ORDER.find((t) => title.includes(t) || content.includes(t)) ||
-      "မိုးညှင်း";
-    const rawCat = String(r.category ?? r.type ?? r.post_type ?? "").trim();
-    const category = rawCat || (title.includes("ကြော်ငြာ") ? "ကြော်ငြာ" : "လမ်းညွှန်");
-    const phones = extractValidPhones(r.phone ?? r.contact, `${title}\n${content}`);
-    return {
-      id: String(r.id ?? `travel-${idx}`),
-      town: matchedTown,
-      category,
-      title,
-      content,
-      phones,
-      website_url: r.website_url
-        ? String(r.website_url)
-        : r.facebook_url
-          ? String(r.facebook_url)
-          : r.link
-            ? String(r.link)
-            : undefined,
-      image_url: r.image_url
-        ? String(r.image_url)
-        : r.photo_url
-          ? String(r.photo_url)
-          : r.image
-            ? String(r.image)
-            : undefined,
-    };
-  });
+  return (
+    <div className="relative flex flex-col items-center">
+      <button
+        type="button"
+        aria-label={isStarred ? "ကြယ်ပွင့် ဖြုတ်ရန်" : "အပေါ်ဆုံးတင်ရန်"}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          onToggleStar(item.key, item.label);
+        }}
+        className="absolute right-1 top-0 z-10 flex size-5 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-slate-200 transition"
+      >
+        <Star
+          className={`size-2.5 ${
+            isStarred ? "fill-amber-400 text-amber-400" : "text-slate-300"
+          }`}
+        />
+      </button>
+
+      <Link
+        to={item.to}
+        className="flex w-full flex-col items-center gap-1.5 rounded-2xl px-1 py-1.5 text-center transition active:scale-95 hover:bg-slate-50"
+      >
+        <div
+          className={`flex size-12 shrink-0 items-center justify-center rounded-full shadow-sm transition ${palette.circleBg} ${
+            isStarred ? "ring-2 ring-amber-400 ring-offset-1" : ""
+          }`}
+        >
+          <Icon className="size-5 shrink-0" />
+        </div>
+        <span
+          className={`line-clamp-2 w-full break-words text-[11px] font-extrabold leading-tight ${palette.labelColor}`}
+        >
+          {item.label}
+        </span>
+      </Link>
+    </div>
+  );
 }
 
 function Home() {
   useVersionCheck();
+  const navigate = useNavigate();
   const hydrated = useHydrated();
   const online = useOnline();
   const { data, loading, refresh } = useCached<AppBundle>("app-bundle", fetchAppBundle);
+  const travelCache = useCached<TravelPost[]>("travel-posts", fetchTravelPosts);
   const bundle = data ?? EMPTY;
+
+  const [now, setNow] = useState(() => new Date());
   const [viewers, setViewers] = useState<number | null>(null);
+  const [, setCounts] = useState<SectionCounts>(() => readCache<SectionCounts>(COUNT_CACHE_KEY) ?? {});
+  const [starredKeys, setStarredKeys] = useState<string[]>(
+    () => readCache<string[]>(STARRED_KEYS_CACHE) ?? []
+  );
+  const [newsPreview, setNewsPreview] = useState<UpdateNewsItem[]>(() =>
+    sortNewsItems(readCache<UpdateNewsItem[]>(HOME_NEWS_CACHE_KEY) ?? [])
+  );
+  const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [now, setNow] = useState<Date>(() => new Date());
-  const [breakingNews, setBreakingNews] = useState<BreakingNewsItem[]>(
-    () => readCache<BreakingNewsItem[]>(BREAKING_CACHE_KEY) ?? []
-  );
-  const [travelPosts, setTravelPosts] = useState<TravelGuidePost[]>(
-    () => readCache<TravelGuidePost[]>(TRAVEL_GUIDE_CACHE_KEY) ?? []
-  );
-  const [selectedTown, setSelectedTown] = useState<string | null>(null);
-  const [activeTravelModal, setActiveTravelModal] = useState<TravelGuidePost | null>(null);
-  const [openNewsId, setOpenNewsId] = useState<string | null>(null);
-  const [selectedMonth, setSelectedMonth] = useState<string>("latest");
-  const [showGuideFbEmbed, setShowGuideFbEmbed] = useState(false);
-  const [showFbEmbed, setShowFbEmbed] = useState(false);
+  const [openFbGuide, setOpenFbGuide] = useState(false);
+  const [openFbElectric, setOpenFbElectric] = useState(false);
   const [weatherVideo, setWeatherVideo] = useState<WeatherVideoItem>(
     () => readCache<WeatherVideoItem>(WEATHER_CACHE_KEY) ?? DEFAULT_WEATHER_VIDEO
   );
@@ -510,15 +543,17 @@ function Home() {
   const [playingMrtv4, setPlayingMrtv4] = useState(false);
   const [mrtv4Expanded, setMrtv4Expanded] = useState(false);
   const [openStarlinkCard, setOpenStarlinkCard] = useState(false);
+  const [selectedTown, setSelectedTown] = useState<string | null>(null);
+  const [selectedTravelPost, setSelectedTravelPost] = useState<TravelPost | null>(null);
+  const [selectedNewsItem, setSelectedNewsItem] = useState<UpdateNewsItem | null>(null);
+  const [newsFilter, setNewsFilter] = useState<string>("LATEST");
   const [playingBbcVideoId, setPlayingBbcVideoId] = useState<string | null>(null);
   const [playingCniVideoId, setPlayingCniVideoId] = useState<string | null>(null);
-  const [fallbackCniVideo, setFallbackCniVideo] = useState<WeatherVideoItem | null>(
-    () => readCache<WeatherVideoItem>(CNI_CACHE_KEY) ?? null
-  );
   const [playingMnjVideoId, setPlayingMnjVideoId] = useState<string | null>(null);
   const [playingVomVideoId, setPlayingVomVideoId] = useState<string | null>(null);
   const [playingTbhVideoId, setPlayingTbhVideoId] = useState<string | null>(null);
   const [playingTiktokVideoId, setPlayingTiktokVideoId] = useState<string | null>(null);
+  const [tiktokFullCaption, setTiktokFullCaption] = useState<string>("");
 
   const loadWeatherVideo = useCallback(async () => {
     setWeatherLoading(true);
@@ -532,7 +567,7 @@ function Home() {
                 opts: { ascending: boolean }
               ) => {
                 limit: (n: number) => Promise<{
-                  data: BreakingNewsItem[] | null;
+                  data: UpdateNewsItem[] | null;
                   error: unknown;
                 }>;
               };
@@ -540,7 +575,7 @@ function Home() {
           };
         };
       })
-        .select("id, title, content, website_url, audio_url, created_at")
+        .select("id, title, title_color, content, website_url, audio_url, sort_order, is_visible, created_at")
         .eq("title_color", "weather")
         .eq("is_visible", true)
         .order("created_at", { ascending: false })
@@ -551,7 +586,7 @@ function Home() {
         const vid = extractYouTubeId(row.website_url) || DEFAULT_WEATHER_VIDEO.videoId;
         const item: WeatherVideoItem = {
           title: row.title || DEFAULT_WEATHER_VIDEO.title,
-          date: row.created_at ? formatShortMmDate(row.created_at) : DEFAULT_WEATHER_VIDEO.date,
+          date: row.created_at ? formatShortNewsDate(row.created_at) : DEFAULT_WEATHER_VIDEO.date,
           url: normalizeExternalUrl(row.website_url) || `https://www.youtube.com/watch?v=${vid}`,
           videoId: vid,
           thumbnail:
@@ -610,119 +645,230 @@ function Home() {
     }
   }, []);
 
-  const loadCniChannelVideo = useCallback(async () => {
-    try {
-      const proxies = [
-        `https://api.allorigins.win/raw?url=${encodeURIComponent(CNI_YT_CHANNEL_URL)}`,
-        `https://corsproxy.io/?${encodeURIComponent(CNI_YT_CHANNEL_URL)}`,
-      ];
-
-      for (const proxyUrl of proxies) {
-        try {
-          const res = await fetch(proxyUrl);
-          if (!res.ok) continue;
-          const html = await res.text();
-          if (!html || html.length < 500) continue;
-
-          const vidMatch = html.match(/"videoId":"([a-zA-Z0-9_-]{11})"/);
-          if (vidMatch?.[1]) {
-            const vid = vidMatch[1];
-            const titleMatch = html.match(
-              new RegExp(
-                `"videoId":"${vid}".*?"title":\\{"runs":\\[\\{"text":"([^"]+)"`,
-                "s"
-              )
-            );
-            const rawTitle = titleMatch?.[1]
-              ? titleMatch[1].replace(/\\u0026/g, "&")
-              : "CNI TV Channel · နောက်ဆုံးရ သတင်းဗီဒီယို";
-
-            const item: WeatherVideoItem = {
-              title: rawTitle,
-              date: "",
-              url: `https://www.youtube.com/watch?v=${vid}`,
-              videoId: vid,
-              thumbnail: `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`,
-            };
-            setFallbackCniVideo(item);
-            writeCache(CNI_CACHE_KEY, item);
-            return;
-          }
-        } catch {
-          // Try next proxy
-        }
-      }
-    } catch {
-      // Keep cache
-    }
-  }, []);
-
   useEffect(() => {
     void loadWeatherVideo();
-    void loadCniChannelVideo();
-  }, [loadWeatherVideo, loadCniChannelVideo]);
+  }, [loadWeatherVideo]);
 
-  const loadTravelPosts = useCallback(async () => {
-    const candidateTables = [
-      "travel_guides",
-      "travel_ads",
-      "travel_posts",
-      "guides",
-      "directory_posts",
-      "posts",
-    ];
-    for (const tableName of candidateTables) {
-      try {
-        const { data: rows, error } = await (supabase.from(tableName as never) as unknown as {
-          select: (cols: string) => {
-            order: (
-              col: string,
-              opts: { ascending: boolean }
-            ) => Promise<{ data: Record<string, unknown>[] | null; error: unknown }>;
-          };
-        })
-          .select("*")
-          .order("created_at", { ascending: false });
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
 
-        if (!error && Array.isArray(rows) && rows.length > 0) {
-          const visibleRows = rows.filter(
-            (r) => r.is_visible !== false && r.is_approved !== false && r.status !== "rejected"
-          );
-          if (visibleRows.length > 0) {
-            const mapped = mapRawTravelRows(visibleRows);
-            setTravelPosts(mapped);
-            writeCache(TRAVEL_GUIDE_CACHE_KEY, mapped);
-            return;
-          }
+  const clock = useMemo(() => getMyanmarClock(now), [now]);
+
+  const latestBbcVideo = useMemo(
+    () =>
+      newsPreview
+        .filter((item) => item.title_color === "bbc")
+        .sort((a, b) => {
+          const aTime = a.created_at ? new Date(a.created_at).getTime() : 0;
+          const bTime = b.created_at ? new Date(b.created_at).getTime() : 0;
+          return bTime - aTime;
+        })[0] ?? null,
+    [newsPreview]
+  );
+  const latestCniVideo = useMemo(
+    () =>
+      newsPreview
+        .filter((item) => item.title_color === "cni")
+        .sort((a, b) => {
+          const aTime = a.created_at ? new Date(a.created_at).getTime() : 0;
+          const bTime = b.created_at ? new Date(b.created_at).getTime() : 0;
+          return bTime - aTime;
+        })[0] ?? null,
+    [newsPreview]
+  );
+  const latestMnjVideo = useMemo(
+    () =>
+      newsPreview
+        .filter((item) => item.title_color === "mnj")
+        .sort((a, b) => {
+          const aTime = a.created_at ? new Date(a.created_at).getTime() : 0;
+          const bTime = b.created_at ? new Date(b.created_at).getTime() : 0;
+          return bTime - aTime;
+        })[0] ?? null,
+    [newsPreview]
+  );
+  const latestVomVideo = useMemo(
+    () =>
+      newsPreview
+        .filter((item) => item.title_color === "vom")
+        .sort((a, b) => {
+          const aTime = a.created_at ? new Date(a.created_at).getTime() : 0;
+          const bTime = b.created_at ? new Date(b.created_at).getTime() : 0;
+          return bTime - aTime;
+        })[0] ?? null,
+    [newsPreview]
+  );
+  const latestTbhVideo = useMemo(
+    () =>
+      newsPreview
+        .filter((item) => item.title_color === "tbh")
+        .sort((a, b) => {
+          const aTime = a.created_at ? new Date(a.created_at).getTime() : 0;
+          const bTime = b.created_at ? new Date(b.created_at).getTime() : 0;
+          return bTime - aTime;
+        })[0] ?? null,
+    [newsPreview]
+  );
+  const latestTiktokPost = useMemo(
+    () =>
+      newsPreview
+        .filter((item) => item.title_color === "tiktok")
+        .sort((a, b) => {
+          const aTime = a.created_at ? new Date(a.created_at).getTime() : 0;
+          const bTime = b.created_at ? new Date(b.created_at).getTime() : 0;
+          return bTime - aTime;
+        })[0] ?? null,
+    [newsPreview]
+  );
+
+  const bbcYouTubeId = useMemo(
+    () => (latestBbcVideo ? extractYouTubeId(latestBbcVideo.website_url) : ""),
+    [latestBbcVideo]
+  );
+  const cniYouTubeId = useMemo(
+    () => (latestCniVideo ? extractYouTubeId(latestCniVideo.website_url) : ""),
+    [latestCniVideo]
+  );
+  const mnjYouTubeId = useMemo(
+    () => (latestMnjVideo ? extractYouTubeId(latestMnjVideo.website_url) : ""),
+    [latestMnjVideo]
+  );
+  const vomYouTubeId = useMemo(
+    () => (latestVomVideo ? extractYouTubeId(latestVomVideo.website_url) : ""),
+    [latestVomVideo]
+  );
+  const tbhYouTubeId = useMemo(
+    () => (latestTbhVideo ? extractYouTubeId(latestTbhVideo.website_url) : ""),
+    [latestTbhVideo]
+  );
+  const tiktokVideoId = useMemo(
+    () => (latestTiktokPost ? extractTikTokId(latestTiktokPost.website_url) : ""),
+    [latestTiktokPost]
+  );
+
+  useEffect(() => {
+    const rawUrl = latestTiktokPost?.website_url?.trim();
+    if (!rawUrl) {
+      setTiktokFullCaption("");
+      return;
+    }
+    const targetUrl = normalizeExternalUrl(rawUrl);
+    let cancelled = false;
+
+    try {
+      const oldKey = `tiktok-caption-${tiktokVideoId || targetUrl}`;
+      localStorage.removeItem(oldKey);
+    } catch {
+      // ignore
+    }
+
+    fetch(`https://www.tiktok.com/oembed?url=${encodeURIComponent(targetUrl)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { title?: string } | null) => {
+        const fetched = json?.title?.trim() ?? "";
+        if (
+          !cancelled &&
+          fetched &&
+          !fetched.includes("နောက်ဆုံးရ TikTok Post") &&
+          !fetched.includes("နောက်ဆုံး ရ TikTok Post") &&
+          !fetched.includes("Make Your Day")
+        ) {
+          setTiktokFullCaption(fetched);
         }
-      } catch {
-        // Try next table
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [latestTiktokPost?.website_url, tiktokVideoId]);
+
+  const regularNewsPreview = useMemo(
+    () =>
+      newsPreview.filter(
+        (item) =>
+          item.title_color !== "bbc" &&
+          item.title_color !== "cni" &&
+          item.title_color !== "mnj" &&
+          item.title_color !== "vom" &&
+          item.title_color !== "tbh" &&
+          item.title_color !== "tiktok" &&
+          item.title_color !== "weather"
+      ),
+    [newsPreview]
+  );
+
+  const newsMonths = useMemo(() => {
+    const map = new Map<string, { key: string; label: string; count: number }>();
+    for (const item of regularNewsPreview) {
+      const d = item.created_at ? new Date(item.created_at) : now;
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const label = `${MM_MONTHS[d.getMonth()]} ${mmNum(String(d.getFullYear()))}`;
+      const cur = map.get(key);
+      if (cur) {
+        cur.count += 1;
+      } else {
+        map.set(key, { key, label, count: 1 });
       }
+    }
+    if (map.size === 0) {
+      const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+      map.set(key, { key, label: clock.monthYear, count: 0 });
+    }
+    return Array.from(map.values());
+  }, [regularNewsPreview, now, clock.monthYear]);
+
+  const filteredNewsPreview = useMemo(() => {
+    if (newsFilter === "LATEST") return regularNewsPreview.slice(0, 20);
+    return regularNewsPreview.filter((item) => {
+      const d = item.created_at ? new Date(item.created_at) : now;
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      return key === newsFilter;
+    });
+  }, [regularNewsPreview, newsFilter, now]);
+
+  function handleToggleStar(key: string, label: string) {
+    setStarredKeys((prev) => {
+      const exists = prev.includes(key);
+      const next = exists ? prev.filter((k) => k !== key) : [key, ...prev];
+      writeCache(STARRED_KEYS_CACHE, next);
+      toast.success(
+        exists
+          ? `"${label}" ကို ကြယ်ပွင့် ဖြုတ်လိုက်ပါပြီ။`
+          : `⭐ "${label}" ကို အပေါ်ဆုံးမှာ ထားပေးပါပြီ။`
+      );
+      return next;
+    });
+  }
+
+  const refreshCounts = useCallback(async () => {
+    try {
+      const next = await fetchSectionCounts();
+      setCounts(next);
+      writeCache(COUNT_CACHE_KEY, next);
+    } catch {
+      // Keep last cached counts
     }
   }, []);
 
-  const loadBreakingNews = useCallback(async () => {
+  const refreshBreakingNews = useCallback(async () => {
     try {
-      const { data: rows, error } = await (supabase.from("update_news" as never) as unknown as {
-        select: (cols: string) => {
-          eq: (col: string, val: boolean) => {
-            order: (
-              col: string,
-              opts: { ascending: boolean }
-            ) => Promise<{
-              data: BreakingNewsItem[] | null;
-              error: unknown;
-            }>;
-          };
-        };
-      })
+      const { data: rows, error } = await (supabase
+        .from("update_news" as never)
         .select("id, title, title_color, content, website_url, audio_url, sort_order, is_visible, created_at")
         .eq("is_visible", true)
-        .order("created_at", { ascending: false });
-
+        .order("sort_order", { ascending: false })
+        .order("created_at", { ascending: false })
+        .limit(100) as unknown as Promise<{
+        data: UpdateNewsItem[] | null;
+        error: unknown;
+      }>);
       if (!error && Array.isArray(rows)) {
-        setBreakingNews(rows);
-        writeCache(BREAKING_CACHE_KEY, rows);
+        const sorted = sortNewsItems(rows).slice(0, 100);
+        setNewsPreview(sorted);
+        writeCache(HOME_NEWS_CACHE_KEY, sorted);
       }
     } catch {
       // Keep offline cache
@@ -730,14 +876,9 @@ function Home() {
   }, []);
 
   useEffect(() => {
-    void loadBreakingNews();
-    void loadTravelPosts();
-  }, [loadBreakingNews, loadTravelPosts]);
-
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(id);
-  }, []);
+    void refreshCounts();
+    void refreshBreakingNews();
+  }, [refreshCounts, refreshBreakingNews]);
 
   useEffect(() => {
     let active = true;
@@ -760,14 +901,16 @@ function Home() {
     };
   }, []);
 
+  const refreshTravel = travelCache.refresh;
+
   useEffect(() => {
     const tick = () => {
       if (typeof window !== "undefined" && window.navigator.onLine) {
         void refresh();
-        void loadBreakingNews();
-        void loadTravelPosts();
+        void refreshCounts();
+        void refreshBreakingNews();
+        void refreshTravel();
         void loadWeatherVideo();
-        void loadCniChannelVideo();
       }
     };
     const timer = setInterval(tick, 45_000);
@@ -775,16 +918,23 @@ function Home() {
     const onVisible = () => {
       if (document.visibilityState === "visible") tick();
     };
+    const onOutboxUpdate = () => {
+      void refreshCounts();
+    };
     window.addEventListener("focus", onFocus);
     window.addEventListener("online", onFocus);
+    window.addEventListener("mohnyin-outbox-change", onOutboxUpdate);
+    window.addEventListener("mohnyin-outbox-sent", onOutboxUpdate);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       clearInterval(timer);
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("online", onFocus);
+      window.removeEventListener("mohnyin-outbox-change", onOutboxUpdate);
+      window.removeEventListener("mohnyin-outbox-sent", onOutboxUpdate);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [refresh, loadBreakingNews, loadTravelPosts, loadWeatherVideo, loadCniChannelVideo]);
+  }, [refresh, refreshCounts, refreshBreakingNews, refreshTravel, loadWeatherVideo]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -792,9 +942,21 @@ function Home() {
       void refresh();
     });
     const channel = supabase
-      .channel("home-breaking-news-live")
+      .channel("home-section-counts-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "shopping_posts" }, () => void refreshCounts())
+      .on("postgres_changes", { event: "*", schema: "public", table: "voice_posts" }, () => void refreshCounts())
+      .on("postgres_changes", { event: "*", schema: "public", table: "phone_contacts" }, () => void refreshCounts())
+      .on("postgres_changes", { event: "*", schema: "public", table: "bus_posts" }, () => void refreshCounts())
+      .on("postgres_changes", { event: "*", schema: "public", table: "travel_posts" }, () => {
+        void refreshCounts();
+        void refreshTravel();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "estate_listings" }, () => void refreshCounts())
+      .on("postgres_changes", { event: "*", schema: "public", table: "demu_schedules" }, () => void refreshCounts())
+      .on("postgres_changes", { event: "*", schema: "public", table: "lottery_results" }, () => void refreshCounts())
+      .on("postgres_changes", { event: "*", schema: "public", table: "ai_questions" }, () => void refreshCounts())
       .on("postgres_changes", { event: "*", schema: "public", table: "update_news" }, () => {
-        void loadBreakingNews();
+        void refreshBreakingNews();
         void loadWeatherVideo();
       })
       .subscribe();
@@ -802,425 +964,298 @@ function Home() {
       unsubNotif();
       void supabase.removeChannel(channel);
     };
-  }, [refresh, loadBreakingNews, loadWeatherVideo]);
+  }, [refresh, refreshCounts, refreshBreakingNews, refreshTravel, loadWeatherVideo]);
 
-  const effectiveTravelPosts = useMemo(() => {
-    if (travelPosts.length > 0) return travelPosts;
-    if (bundle.posts && bundle.posts.length > 0) {
-      return mapRawTravelRows(bundle.posts as unknown as Record<string, unknown>[]);
-    }
-    return [];
-  }, [travelPosts, bundle.posts]);
+  const sections = orderedSections(bundle.sections).filter((s) => s.is_visible);
 
-  const townTabs = useMemo(() => {
-    const allTowns = new Set<string>(DEFAULT_TOWN_ORDER);
-    for (const p of effectiveTravelPosts) {
-      if (p.town) allTowns.add(p.town);
-    }
-    return Array.from(allTowns);
-  }, [effectiveTravelPosts]);
+  const preferredOrder = [
+    "phones",
+    "voice",
+    "shopping",
+    "breaking_news",
+    "lottery",
+    "mobile_operators",
+    "gold_calculator",
+    "electricity_calculator",
+    "fuel_calculator",
+    "land_calculator",
+    "law_sections",
+    "pc_guide",
+    "calculations",
+    "driver_ledger",
+    "ask_ai",
+    "world_clock",
+    "eye_check",
+    "brick_calculator",
+    "wood_calculator",
+    "age_calculator",
+    "trip_calculator",
+    "interest_calculator",
+    "lucky_draw",
+    "team_divider",
+    "password_generator",
+  ];
+
+  const hiddenKeys = new Set(["travel", "demu", "bus"]);
+  const visibleMap = new Map(sections.map((s) => [s.key, s]));
+  const combinedGridItems: GridNavItem[] = [];
+  const seenKeys = new Set<string>(hiddenKeys);
+
+  for (const key of preferredOrder) {
+    if (seenKeys.has(key)) continue;
+    const sec = visibleMap.get(key);
+    if (sec && !sec.is_visible) continue;
+    const link = SECTION_LINKS[key];
+    if (!link) continue;
+    combinedGridItems.push({
+      key,
+      to: link.to,
+      label: link.shortLabel ?? sec?.label ?? key,
+      icon: link.icon,
+    });
+    seenKeys.add(key);
+  }
+
+  for (const s of sections) {
+    if (seenKeys.has(s.key)) continue;
+    const link = SECTION_LINKS[s.key];
+    if (!link) continue;
+    combinedGridItems.push({
+      key: s.key,
+      to: link.to,
+      label: link.shortLabel ?? s.label,
+      icon: link.icon,
+    });
+    seenKeys.add(s.key);
+  }
+
+  const starredSet = new Set(starredKeys);
+  const itemByKey = new Map(combinedGridItems.map((i) => [i.key, i]));
+  const topStarredItems: GridNavItem[] = starredKeys
+    .map((k) => itemByKey.get(k))
+    .filter((v): v is GridNavItem => Boolean(v));
+  const remainingGridItems = combinedGridItems.filter((i) => !starredSet.has(i.key));
+  const sortedGridItems = [...topStarredItems, ...remainingGridItems];
+
+  const searchableItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const all: GridNavItem[] = [
+      { key: "demu", to: "/demu", label: "DEMU ရထား", icon: TrainFront },
+      { key: "bus", to: "/bus", label: "အဝေးပြေးကား", icon: Bus },
+      { key: "travel", to: "/travel", label: "လမ်းညွှန် & ကြော်ငြာ", icon: Compass },
+      ...combinedGridItems,
+    ];
+    if (!q) return all;
+    return all.filter((i) => i.label.toLowerCase().includes(q));
+  }, [searchQuery, combinedGridItems]);
+
+  const allTravelPosts = travelCache.data ?? [];
+  const availableTowns = useMemo(() => {
+    const set = new Set<string>([...TRAVEL_TOWNS, "ဗန်းမော်"]);
+    const hasOther = allTravelPosts.some((p) => townOf(p) === OTHER_TOWN);
+    if (hasOther) set.add(OTHER_TOWN);
+    return Array.from(set);
+  }, [allTravelPosts]);
 
   const filteredTravelPosts = useMemo(() => {
     if (!selectedTown) return [];
-    return effectiveTravelPosts.filter((p) => p.town === selectedTown);
-  }, [effectiveTravelPosts, selectedTown]);
+    return allTravelPosts
+      .filter((p) => townOf(p) === selectedTown)
+      .slice(0, 12);
+  }, [allTravelPosts, selectedTown]);
 
-  const latestBbcVideo = useMemo(() => {
-    return breakingNews.find((item) => item.title_color === "bbc") ?? null;
-  }, [breakingNews]);
-
-  const latestCniVideo = useMemo(() => {
-    const fromDb = breakingNews.find((item) => item.title_color === "cni") ?? null;
-    if (fromDb) return fromDb;
-    if (fallbackCniVideo) {
-      return {
-        id: "cni-channel-latest",
-        title: fallbackCniVideo.title,
-        title_color: "cni",
-        content: "",
-        website_url: fallbackCniVideo.url,
-        audio_url: fallbackCniVideo.thumbnail,
-        sort_order: 0,
-        is_visible: true,
-        created_at: fallbackCniVideo.date,
-      } satisfies BreakingNewsItem;
-    }
-    return null;
-  }, [breakingNews, fallbackCniVideo]);
-
-  const latestMnjVideo = useMemo(() => {
-    return breakingNews.find((item) => item.title_color === "mnj") ?? null;
-  }, [breakingNews]);
-
-  const latestVomVideo = useMemo(() => {
-    return breakingNews.find((item) => item.title_color === "vom") ?? null;
-  }, [breakingNews]);
-
-  const latestTbhVideo = useMemo(() => {
-    return breakingNews.find((item) => item.title_color === "tbh") ?? null;
-  }, [breakingNews]);
-
-  const latestTiktokPost = useMemo(() => {
-    return breakingNews.find((item) => item.title_color === "tiktok") ?? null;
-  }, [breakingNews]);
-
-  const bbcYouTubeId = useMemo(() => {
-    return latestBbcVideo ? extractYouTubeId(latestBbcVideo.website_url) : "";
-  }, [latestBbcVideo]);
-
-  const cniYouTubeId = useMemo(() => {
-    return latestCniVideo ? extractYouTubeId(latestCniVideo.website_url) : "";
-  }, [latestCniVideo]);
-
-  const mnjYouTubeId = useMemo(() => {
-    return latestMnjVideo ? extractYouTubeId(latestMnjVideo.website_url) : "";
-  }, [latestMnjVideo]);
-
-  const vomYouTubeId = useMemo(() => {
-    return latestVomVideo ? extractYouTubeId(latestVomVideo.website_url) : "";
-  }, [latestVomVideo]);
-
-  const tbhYouTubeId = useMemo(() => {
-    return latestTbhVideo ? extractYouTubeId(latestTbhVideo.website_url) : "";
-  }, [latestTbhVideo]);
-
-  const tiktokVideoId = useMemo(() => {
-    return latestTiktokPost ? extractTikTokId(latestTiktokPost.website_url) : "";
-  }, [latestTiktokPost]);
-
-  const regularBreakingNews = useMemo(() => {
-    return breakingNews.filter(
-      (item) =>
-        item.title_color !== "bbc" &&
-        item.title_color !== "cni" &&
-        item.title_color !== "mnj" &&
-        item.title_color !== "vom" &&
-        item.title_color !== "tbh" &&
-        item.title_color !== "tiktok" &&
-        item.title_color !== "weather"
-    );
-  }, [breakingNews]);
-
-  const monthGroups = useMemo(() => {
-    const map = new Map<string, BreakingNewsItem[]>();
-    for (const item of regularBreakingNews) {
-      const key = getMonthKey(item.created_at);
-      const list = map.get(key) ?? [];
-      list.push(item);
-      map.set(key, list);
-    }
-    return Array.from(map.entries()).map(([key, items]) => ({
-      key,
-      label: formatMonthLabel(key),
-      items,
-    }));
-  }, [regularBreakingNews]);
-
-  const displayedNews = useMemo(() => {
-    if (selectedMonth === "latest") {
-      return regularBreakingNews.slice(0, LATEST_NEWS_LIMIT);
-    }
-    const found = monthGroups.find((g) => g.key === selectedMonth);
-    return found ? found.items : regularBreakingNews.slice(0, LATEST_NEWS_LIMIT);
-  }, [regularBreakingNews, selectedMonth, monthGroups]);
-
-  const filteredItems = searchQuery.trim()
-    ? FREQUENT_ITEMS.filter((i) => i.label.toLowerCase().includes(searchQuery.trim().toLowerCase()))
-    : FREQUENT_ITEMS;
-
-  const scrollToSchedule = () => {
-    document.getElementById("schedule-section")?.scrollIntoView({ behavior: "smooth" });
-  };
-
-  const fallbackKeys = Object.keys(HEADLINE_CARD_STYLES);
-
-  function handleBreakingCardClick(item: BreakingNewsItem) {
-    const hasContent = Boolean(item.content?.trim());
-    const hasAudio = Boolean(item.audio_url?.trim());
-    const hasUrl = Boolean(item.website_url?.trim());
-
-    if (hasUrl && !hasContent && !hasAudio) {
-      const target = normalizeExternalUrl(item.website_url);
-      if (target) window.open(target, "_blank", "noopener,noreferrer");
-      return;
-    }
-
-    setOpenNewsId((prev) => (prev === item.id ? null : item.id));
-  }
-
-  async function handleCopyNews(item: BreakingNewsItem) {
-    const text = [
-      `🚨 BREAKING NEWS — ${item.title}`,
-      item.content?.trim() ? `\n${item.content.trim()}` : null,
-      item.website_url?.trim() ? `\n🔗 ${normalizeExternalUrl(item.website_url)}` : null,
-    ]
-      .filter(Boolean)
-      .join("\n");
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success("စာသားကို Copy ကူးပြီးပါပြီ။");
-    } catch {
-      toast.error("Copy ကူးမရပါ။");
-    }
-  }
-
-  async function handleShareNews(item: BreakingNewsItem) {
-    const text = [
-      `🚨 BREAKING NEWS — ${item.title}`,
-      item.content?.trim() ? `\n${item.content.trim()}` : null,
-      item.website_url?.trim() ? `\n🔗 ${normalizeExternalUrl(item.website_url)}` : null,
-    ]
-      .filter(Boolean)
-      .join("\n");
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: item.title, text });
-        return;
-      } catch {
-        // Fallback to copy
-      }
-    }
-    await handleCopyNews(item);
-  }
+  const inlineSections = sections.filter((s) => !SECTION_LINKS[s.key] && !hiddenKeys.has(s.key));
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#d8ecff] via-[#eef6ff] to-[#f5f8fc] pb-12 text-slate-800">
-      {/* Top Bar */}
-      <header className="sticky top-0 z-30 bg-[#d8ecff]/90 backdrop-blur-md px-3.5 py-3">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="flex size-9 items-center justify-center rounded-full bg-white shadow-sm text-lg">
-              🚆
-            </div>
-            <span className="text-sm font-bold text-[#0b3c78] tracking-tight">
-              {getGreeting()}
-            </span>
+    <div className="min-h-screen bg-[#e8f1fb] pb-12">
+      {hydrated ? <Splash slides={bundle.splash} /> : null}
+
+      {/* Top Greeting Bar */}
+      <header className="sticky top-0 z-30 border-b border-sky-100 bg-white/95 px-3.5 py-2.5 backdrop-blur">
+        <div className="mx-auto flex max-w-2xl items-center gap-2">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-xl">
+            🚆
+          </div>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-sm font-extrabold text-sky-950">
+              {clock.greeting}
+            </h1>
           </div>
 
-          <div className="flex items-center gap-1.5 flex-1 max-w-[230px] sm:max-w-xs justify-end">
-            <div className="relative flex-1">
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="ဝန်ဆောင်မှု ရှာဖွေရန်..."
-                className="w-full rounded-full bg-white/85 border border-blue-200/80 pl-3.5 pr-8 py-1.5 text-xs text-slate-700 placeholder:text-slate-400 shadow-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-400"
-              />
-              <Search className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[#0b5ed7]" />
-            </div>
-            {hydrated ? <NotificationsBell rows={bundle.notifications} /> : null}
-          </div>
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-600 transition active:scale-95 hover:bg-slate-100"
+          >
+            <span>ဝန်ဆောင်မှု ရှာဖွေရန်</span>
+            <Search className="size-3.5 text-sky-700" />
+          </button>
+
+          {hydrated ? <NotificationsBell rows={bundle.notifications} /> : null}
         </div>
       </header>
 
       <MarqueeBar items={bundle.marquees} position="top" />
 
-      <main className="mx-auto max-w-3xl space-y-4 px-3.5 pt-1">
-        {/* 1. Royal Blue Hero Card */}
-        <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0052d4] via-[#0d6efd] to-[#003b99] p-5 text-white shadow-lg shadow-blue-900/15">
-          <div className="pointer-events-none absolute -right-10 -top-12 size-44 rounded-full bg-white/10 blur-xl" />
-          <div className="pointer-events-none absolute -bottom-14 left-10 size-40 rounded-full bg-cyan-300/15 blur-xl" />
+      <main className="mx-auto max-w-2xl space-y-4 px-3.5 py-3.5">
+        {!online && bundle.fetchedAt ? (
+          <p className="rounded-2xl bg-amber-100 p-3 text-xs font-semibold text-amber-900">
+            အင်တာနက် မရှိပါ။ နောက်ဆုံး သိမ်းဆည်းထားသော အချက်အလက်များကို ပြသနေပါသည်။
+          </p>
+        ) : null}
 
-          <div className="relative flex items-start justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-xs font-medium text-blue-100">
-              <span>မိုးညှင်း-မြစ်ကြီးနား-မိုးညှင်းရထားခရီးစဥ်</span>
-              <Eye className="size-3.5 shrink-0 text-blue-200" />
+        {/* 1. Blue Gradient Hero Card */}
+        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0284c7] via-[#1d63dc] to-[#1e40af] p-4 text-white shadow-md">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white/15 text-sm">
+                🚆
+              </span>
+              <p className="text-xs font-extrabold leading-snug text-white">
+                မိုးညှင်း - မြစ်ကြီးနား ရထားခရီးစဉ်
+              </p>
             </div>
 
-            <div className="flex shrink-0 flex-col items-end gap-1">
-              <div className="flex items-center gap-1 rounded-full bg-white/20 backdrop-blur-xs px-2.5 py-1 text-[11px] font-semibold text-white border border-white/20">
-                {online ? (
-                  <>
-                    <Wifi className="size-3 text-emerald-300" />
-                    <span>Online</span>
-                  </>
-                ) : (
-                  <>
-                    <WifiOff className="size-3 text-amber-300" />
-                    <span>Offline</span>
-                  </>
-                )}
-                <ChevronRight className="size-3 opacity-80" />
-              </div>
-
-              {hydrated ? (
-                <div className="text-right leading-tight">
-                  <div className="flex items-center justify-end gap-1 text-xs font-extrabold text-amber-200 drop-shadow-xs">
-                    <Clock className="size-3 shrink-0" />
-                    <span>{formatMyanmarClock(now)}</span>
-                  </div>
-                  <div className="mt-0.5 flex items-center justify-end gap-1 text-[10px] sm:text-[11px] font-medium text-blue-100">
-                    <CalendarDays className="size-3 shrink-0 opacity-85" />
-                    <span>{formatMyanmarDate(now)}</span>
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="relative mt-1.5 flex items-baseline gap-2">
-            <span className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-              {viewers === null ? "…" : mmNum(viewers.toLocaleString("en-US"))}
+            <span
+              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-extrabold ${
+                online ? "bg-white/20 text-white" : "bg-amber-400/25 text-amber-100"
+              }`}
+            >
+              <span
+                className={`size-2 rounded-full ${
+                  online ? "bg-emerald-300" : "bg-amber-300"
+                }`}
+              />
+              {online ? "Online" : "Offline"}
             </span>
-            <span className="text-sm font-semibold text-blue-100">ဦး ကြည့်ရှုပြီး</span>
           </div>
 
-          <div className="relative mt-2.5 flex items-center justify-between text-xs text-blue-100/90">
-            <span>ရထားအချိန်ဇယား · ဘူတာစာရင်း · လက်မှတ်ခ</span>
+          <div className="mt-3 rounded-2xl bg-white/12 px-3.5 py-2.5">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <Eye className="size-4 shrink-0 self-center text-sky-200" />
+              <span className="text-2xl font-black tracking-tight text-white">
+                {viewers === null ? "…" : mmNum(viewers.toLocaleString("en-US"))}
+              </span>
+              <span className="text-xs font-extrabold text-sky-100">
+                ဦး ကြည့်ရှုပြီး
+              </span>
+            </div>
+
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-white/15 pt-2 text-[11px] font-semibold text-sky-100">
+              <span className="inline-flex items-center gap-1">
+                <Clock className="size-3 shrink-0 text-sky-200" />
+                {clock.timeText}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Calendar className="size-3 shrink-0 text-sky-200" />
+                {clock.dateText}
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <p className="text-[11px] font-semibold leading-snug text-white/90">
+              ရထားအချိန်ဇယား · ဘူတာ · လက်မှတ်ခ
+            </p>
+
             <button
               type="button"
               onClick={() => {
                 void refresh();
-                void loadBreakingNews();
-                void loadTravelPosts();
+                void refreshCounts();
+                void refreshBreakingNews();
+                void refreshTravel();
                 void loadWeatherVideo();
-                void loadCniChannelVideo();
+                toast.success("အချက်အလက်များ အသစ်ပြန်စစ်ပြီးပါပြီ။");
               }}
               disabled={loading}
-              className="flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-medium hover:bg-white/25 transition"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/20 px-3.5 py-1.5 text-xs font-extrabold text-white shadow-2xs transition active:scale-95 hover:bg-white/30"
             >
-              <RefreshCw className={`size-3 ${loading ? "animate-spin" : ""}`} />
+              <RefreshCw className={`size-3.5 shrink-0 ${loading ? "animate-spin" : ""}`} />
               <span>ပြန်စစ်ရန်</span>
             </button>
           </div>
         </section>
 
-        {/* 2. Quick 4-Action White Bar */}
-        <section className="rounded-2xl bg-white/90 backdrop-blur-xs px-2 py-4 shadow-sm border border-blue-100/80">
+        {/* 2. Top 4 Quick Actions Card */}
+        <section className="rounded-3xl border border-slate-200/80 bg-white px-2 py-3.5 shadow-sm">
           <div className="grid grid-cols-4 gap-1 text-center">
-            <button
-              type="button"
-              onClick={scrollToSchedule}
-              className="group flex flex-col items-center gap-2 focus:outline-none"
+            <a
+              href="#schedule"
+              className="flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition active:scale-95 hover:bg-sky-50"
             >
-              <div className="flex size-11 items-center justify-center rounded-xl bg-[#eef6ff] text-[#0d6efd] transition group-hover:scale-105 group-active:scale-95">
-                <TrainFront className="size-5 stroke-[2.2]" />
+              <div className="flex size-11 items-center justify-center rounded-full bg-sky-100/80 text-blue-600">
+                <TrainFront className="size-5" />
               </div>
-              <span className="text-xs font-bold text-slate-700">ရထားဇယား</span>
-            </button>
+              <span className="text-[11px] font-extrabold leading-tight text-slate-800">
+                ရထား
+                <br />
+                ဇယား
+              </span>
+            </a>
 
-            <Link to="/demu" className="group flex flex-col items-center gap-2">
-              <div className="flex size-11 items-center justify-center rounded-xl bg-[#eef6ff] text-[#0d6efd] transition group-hover:scale-105 group-active:scale-95">
-                <Ticket className="size-5 stroke-[2.2]" />
+            <Link
+              to="/demu"
+              className="flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition active:scale-95 hover:bg-sky-50"
+            >
+              <div className="flex size-11 items-center justify-center rounded-full bg-sky-100/80 text-blue-600">
+                <Ticket className="size-5" />
               </div>
-              <span className="text-xs font-bold text-slate-700">DEMU ရထား</span>
+              <span className="text-[11px] font-extrabold leading-tight text-slate-800">
+                DEMU
+                <br />
+                ရထား
+              </span>
             </Link>
 
-            <Link to="/bus" className="group flex flex-col items-center gap-2">
-              <div className="flex size-11 items-center justify-center rounded-xl bg-[#eef6ff] text-[#0d6efd] transition group-hover:scale-105 group-active:scale-95">
-                <Bus className="size-5 stroke-[2.2]" />
+            <Link
+              to="/bus"
+              className="flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition active:scale-95 hover:bg-sky-50"
+            >
+              <div className="flex size-11 items-center justify-center rounded-full bg-sky-100/80 text-blue-600">
+                <Bus className="size-5" />
               </div>
-              <span className="text-xs font-bold text-slate-700">အဝေးပြေးကား</span>
+              <span className="text-[11px] font-extrabold leading-tight text-slate-800">
+                အဝေးပြေး
+                <br />
+                ကား
+              </span>
             </Link>
 
-            <Link to="/travel" className="group flex flex-col items-center gap-2">
-              <div className="flex size-11 items-center justify-center rounded-xl bg-[#eef6ff] text-[#0d6efd] transition group-hover:scale-105 group-active:scale-95">
-                <MapPin className="size-5 stroke-[2.2]" />
+            <Link
+              to="/travel"
+              className="flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition active:scale-95 hover:bg-sky-50"
+            >
+              <div className="flex size-11 items-center justify-center rounded-full bg-sky-100/80 text-blue-600">
+                <Compass className="size-5" />
               </div>
-              <span className="text-xs font-bold text-slate-700">ခရီးလမ်းညွှန်</span>
+              <span className="text-[11px] font-extrabold leading-tight text-slate-800">
+                ခရီး
+                <br />
+                လမ်းညွှန်
+              </span>
             </Link>
           </div>
         </section>
 
-        {/* 3. Train Schedule & Search */}
-        <section id="schedule-section" className="space-y-3 pt-1">
-          <div className="flex items-center gap-2 px-1">
-            <span className="h-4 w-1 rounded-full bg-[#0d6efd]" />
-            <h2 className="text-sm font-extrabold text-[#0b3c78]">
-              ရထားအချိန်ဇယားနှင့် လက်မှတ်ခ
-            </h2>
-          </div>
-          <ScheduleSection trains={bundle.trains} stations={bundle.stations} />
-          <LiveBoard
-            trains={bundle.trains}
-            notices={bundle.liveNotices}
-            settings={bundle.liveSettings}
-          />
-        </section>
+        {/* 3. Train Schedule, Guide & Ads, Train Circles & Live Board */}
+        {inlineSections
+          .filter((s) => s.key === "schedule")
+          .map((section) => (
+            <section key={section.key} id={section.key} className="space-y-3">
+              <ScheduleSection trains={bundle.trains} stations={bundle.stations} />
+              <LiveBoard trains={bundle.trains} notices={bundle.liveNotices} settings={bundle.liveSettings} />
+            </section>
+          ))}
 
-        {/* 4. Frequent Services */}
-        <section className="overflow-hidden rounded-2xl bg-white/95 px-3.5 py-4 shadow-sm border border-blue-100/80">
-          <style>{`
-            @keyframes servicesMarqueeScroll {
-              0% { transform: translateX(0%); }
-              100% { transform: translateX(-50%); }
-            }
-            .animate-services-marquee {
-              display: flex;
-              width: max-content;
-              animation: servicesMarqueeScroll 26s linear infinite;
-            }
-            .animate-services-marquee:hover,
-            .animate-services-marquee:active {
-              animation-play-state: paused;
-            }
-          `}</style>
-
-          <div className="mb-3 flex flex-col items-center">
-            <h2 className="text-sm font-extrabold text-slate-800">အသုံးများသော</h2>
-            <span className="mt-1 h-1 w-8 rounded-full bg-gradient-to-r from-[#0d6efd] via-purple-600 to-rose-500" />
-          </div>
-
-          {filteredItems.length > 0 ? (
-            <div className="relative mb-4 overflow-hidden rounded-xl border border-slate-100 bg-slate-50/80 py-2">
-              <div className="animate-services-marquee gap-2 px-2">
-                {[...filteredItems, ...filteredItems].map((item, idx) => {
-                  const palette =
-                    SERVICE_COLOR_PALETTE[idx % SERVICE_COLOR_PALETTE.length];
-                  const Icon = item.icon;
-                  return (
-                    <Link
-                      key={`${item.key}-marquee-${idx}`}
-                      to={item.to}
-                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-extrabold shadow-2xs transition active:scale-95 ${palette.pillBg}`}
-                    >
-                      <span
-                        className={`flex size-4 items-center justify-center rounded-full text-white ${palette.dotBg}`}
-                      >
-                        <Icon className="size-2.5" />
-                      </span>
-                      <span>{item.label}</span>
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          ) : null}
-
-          <div className="grid grid-cols-4 gap-y-5 gap-x-1.5 text-center">
-            {filteredItems.map((item, idx) => {
-              const Icon = item.icon;
-              const palette =
-                SERVICE_COLOR_PALETTE[idx % SERVICE_COLOR_PALETTE.length];
-              return (
-                <Link
-                  key={item.key}
-                  to={item.to}
-                  className="group flex flex-col items-center gap-2"
-                >
-                  <div
-                    className={`flex size-11 items-center justify-center rounded-full shadow-sm transition group-hover:scale-105 group-active:scale-95 ${palette.circleBg}`}
-                  >
-                    <Icon className="size-5 stroke-[2.2]" />
-                  </div>
-                  <span
-                    className={`line-clamp-2 text-[11px] sm:text-xs font-bold leading-tight ${palette.labelColor}`}
-                  >
-                    {item.label}
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* 5. အသံလွှင့် ကြေညာချက်များ & Radio Live */}
-        <section className="space-y-2.5">
+        {/* 4. Audio Section & Padamyar FM Live */}
+        <section id="audio" className="space-y-2.5">
           <div className="flex items-center justify-between gap-2 px-1">
             <div className="flex items-center gap-2">
-              <span className="h-4 w-1 rounded-full bg-[#0d6efd]" />
-              <h2 className="text-sm font-extrabold text-[#0b3c78]">
-                အသံလွှင့် ကြေညာချက်များ &amp; Radio Live
+              <span className="h-5 w-1.5 rounded-full bg-sky-700" />
+              <h2 className="text-base font-extrabold text-sky-950">
+                {inlineSections.find((s) => s.key === "audio")?.label ??
+                  "အသံလွှင့် ကြေညာချက်များ & Radio Live"}
               </h2>
             </div>
             <a
@@ -1234,7 +1269,7 @@ function Home() {
             </a>
           </div>
 
-          <div className="overflow-hidden rounded-2xl border border-rose-200/90 bg-white p-3.5 shadow-sm">
+          <div className="overflow-hidden rounded-3xl border border-rose-200/90 bg-white p-3.5 shadow-sm">
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
                 <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-600 to-red-600 text-white shadow-xs">
@@ -1271,165 +1306,195 @@ function Home() {
           {bundle.audios.length > 0 ? <AudioSection audios={bundle.audios} /> : null}
         </section>
 
-        {bundle.routeNews && bundle.routeNews.length > 0 ? (
-          <section className="space-y-2.5">
-            <div className="flex items-center gap-2 px-1">
-              <span className="h-4 w-1 rounded-full bg-[#0d6efd]" />
-              <h2 className="text-sm font-extrabold text-[#0b3c78]">လမ်းကြောင်းဆိုင်ရာ သတင်းများ</h2>
-            </div>
-            <RouteNewsSection rows={bundle.routeNews} />
-          </section>
-        ) : null}
+        {/* 5. အသုံးများသော */}
+        <section className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm">
+          <style>{`
+            @keyframes servicesMarqueeScroll {
+              0% { transform: translateX(0%); }
+              100% { transform: translateX(-50%); }
+            }
+            .animate-services-marquee {
+              display: flex;
+              width: max-content;
+              animation: servicesMarqueeScroll 26s linear infinite;
+            }
+            .animate-services-marquee:hover,
+            .animate-services-marquee:active {
+              animation-play-state: paused;
+            }
+          `}</style>
 
-        {/* 6. Bottom Full-Width Button: Mobile 📱 APPရယူပါ */}
-        <div className="pt-2">
-          <Link
-            to="/app-update"
-            className="flex w-full items-center justify-between rounded-2xl bg-gradient-to-r from-[#0052d4] via-[#0d6efd] to-[#0077ff] px-5 py-4 text-white shadow-lg shadow-blue-900/15 transition active:scale-[0.98] hover:opacity-95"
-          >
-            <div className="flex items-center gap-3">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/20">
-                <Download className="size-5 shrink-0" />
-              </div>
-              <div className="text-left">
-                <p className="text-base font-extrabold tracking-wide drop-shadow-xs">
-                  Mobile 📱 APPရယူပါ
-                </p>
-                <p className="text-xs text-blue-100">
-                  အင်တာနက်မလိုဘဲ အော့ဖ်လိုင်း (Offline) အသုံးပြုနိုင်ရန် ဒေါင်းလုဒ်ရယူပါ
-                </p>
+          <div className="mb-3 flex flex-col items-center">
+            <h2 className="text-base font-extrabold text-slate-800">အသုံးများသော</h2>
+            <span className="mt-1 h-1 w-8 rounded-full bg-gradient-to-r from-blue-600 via-purple-600 to-rose-500" />
+          </div>
+
+          {sortedGridItems.length > 0 ? (
+            <div className="relative mb-3.5 overflow-hidden rounded-2xl border border-slate-100 bg-slate-50/80 py-2">
+              <div className="animate-services-marquee gap-2 px-2">
+                {[...sortedGridItems, ...sortedGridItems].map((item, idx) => {
+                  const palette =
+                    SERVICE_COLOR_PALETTE[idx % SERVICE_COLOR_PALETTE.length];
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={`${item.key}-marquee-${idx}`}
+                      to={item.to}
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-extrabold shadow-2xs transition active:scale-95 ${palette.pillBg}`}
+                    >
+                      <span
+                        className={`flex size-4 items-center justify-center rounded-full text-white ${palette.dotBg}`}
+                      >
+                        <Icon className="size-2.5" />
+                      </span>
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                })}
               </div>
             </div>
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/20">
-              <ChevronRight className="size-4" />
+          ) : null}
+
+          <div className="grid grid-cols-4 gap-x-1.5 gap-y-3.5">
+            {sortedGridItems.map((item, idx) => (
+              <CircleServiceItem
+                key={item.key}
+                item={item}
+                index={idx}
+                isStarred={starredSet.has(item.key)}
+                onToggleStar={handleToggleStar}
+              />
+            ))}
+          </div>
+        </section>
+
+        {/* 6. လမ်းကြောင်းဆိုင်ရာ သတင်းများ & Remaining Inline Sections */}
+        {inlineSections
+          .filter((s) => s.key !== "schedule" && s.key !== "audio")
+          .map((section) => (
+            <section key={section.key} id={section.key} className="space-y-2.5">
+              <div className="flex items-center gap-2 px-1">
+                <span className="h-5 w-1.5 rounded-full bg-sky-700" />
+                <h2 className="text-base font-extrabold text-sky-950">{section.label}</h2>
+              </div>
+              {section.key === "route_news" ? <RouteNewsSection rows={bundle.routeNews ?? []} /> : null}
+            </section>
+          ))}
+
+        {/* 7. ဗားရှင်းအသစ် ရယူရန် Blue Banner */}
+        <Link
+          to="/app-update"
+          className="flex items-center justify-between gap-3 rounded-3xl bg-gradient-to-r from-[#0284c7] via-[#1d63dc] to-[#2563eb] px-4 py-3.5 text-white shadow-md transition active:scale-[0.98] hover:opacity-95"
+        >
+          <div className="flex items-center gap-3">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/20">
+              <Download className="size-5" />
             </div>
-          </Link>
+            <p className="text-base font-black tracking-wide">
+              ဗားရှင်းအသစ် ရယူရန်
+            </p>
+          </div>
+          <ChevronRight className="size-5 shrink-0 text-white/90" />
+        </Link>
+
+        {/* 8. Facebook Page Card 1: မိုးညှင်းခရိုင်လမ်းညွှန် Guide App */}
+        <div className="rounded-3xl border border-purple-200/70 bg-gradient-to-r from-sky-50/90 via-white to-purple-50/90 p-4 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#1877f2] text-lg font-black text-white shadow-sm">
+              f
+            </div>
+            <h3 className="text-sm font-extrabold leading-snug text-slate-900">
+              မိုးညှင်းခရိုင်လမ်းညွှန် Guide App
+            </h3>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setOpenFbGuide((v) => !v)}
+              className="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition active:scale-95 hover:bg-slate-50"
+            >
+              {openFbGuide ? "ပိတ်ရန်" : "ဒီမှာဖွင့်ကြည့်ရန်"}
+            </button>
+            <a
+              href={FB_DISTRICT_GUIDE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#1877f2] px-4 py-1.5 text-xs font-extrabold text-white shadow-sm transition active:scale-95"
+            >
+              <span>ကြည့်ရန်</span>
+              <ExternalLink className="size-3.5" />
+            </a>
+          </div>
+
+          {openFbGuide ? (
+            <div className="mt-3 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+              <iframe
+                title="မိုးညှင်းခရိုင်လမ်းညွှန် Guide App"
+                src={fbPageEmbedSrc(FB_DISTRICT_GUIDE_URL)}
+                className="h-[430px] w-full border-0"
+                scrolling="no"
+                allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+                loading="lazy"
+              />
+            </div>
+          ) : null}
         </div>
 
-        {/* 7. မိုးညှင်းခရိုင်လမ်းညွှန် Card */}
-        <section className="overflow-hidden rounded-2xl border border-blue-200/90 bg-white shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2.5 bg-gradient-to-r from-[#eef6ff] via-white to-[#f3e8ff] px-4 py-3 border-b border-blue-100">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#1877f2] to-[#0a4dc2] text-white shadow-xs">
-                <Facebook className="size-5" />
-              </div>
-              <h2 className="bg-gradient-to-r from-[#0d6efd] via-[#6d28d9] to-[#db2777] bg-clip-text text-sm sm:text-base font-extrabold leading-snug text-transparent">
-                မိုးညှင်းခရိုင်လမ်းညွှန်
-              </h2>
+        {/* 9. Facebook Page Card 2: လျှပ်စစ်မီးသတင်း */}
+        <div className="rounded-3xl border border-amber-200/80 bg-amber-50/80 p-4 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-amber-500 text-white shadow-sm">
+              <Zap className="size-5 fill-white" />
             </div>
-
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setShowGuideFbEmbed((v) => !v)}
-                className="rounded-full border border-blue-200 bg-white px-3 py-1.5 text-xs font-bold text-[#0b3c78] hover:bg-blue-50 transition"
-              >
-                {showGuideFbEmbed ? "ပိတ်ရန်" : "ဒီမှာဖွင့်ကြည့်ရန်"}
-              </button>
-              <a
-                href={FB_PAGE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-1 rounded-full bg-[#1877f2] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:opacity-95"
-              >
-                <span>ကြည့်ရန်</span>
-                <ExternalLink className="size-3.5" />
-              </a>
-            </div>
+            <h3 className="text-sm font-extrabold leading-snug text-slate-900">
+              လျှပ်စစ်မီးသတင်း
+            </h3>
           </div>
 
-          {showGuideFbEmbed ? (
-            <div className="bg-slate-50 p-2">
-              {hydrated && online ? (
-                <div className="flex justify-center overflow-hidden rounded-xl bg-white">
-                  <iframe
-                    title="မိုးညှင်းခရိုင်လမ်းညွှန် Facebook Page"
-                    src={GUIDE_FB_PLUGIN_SRC}
-                    width="500"
-                    height="380"
-                    className="w-full max-w-[500px] border-0"
-                    scrolling="no"
-                    frameBorder="0"
-                    allowFullScreen
-                    allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
-                  />
-                </div>
-              ) : (
-                <p className="py-4 text-center text-xs text-slate-600">
-                  အင်တာနက် ချိတ်ဆက်ထားမှသာ တိုက်ရိုက် ဖွင့်ကြည့်နိုင်ပါမည်။
-                </p>
-              )}
-            </div>
-          ) : null}
-        </section>
-
-        {/* 8. လျှပ်စစ်မီးသတင်း Card */}
-        <section className="overflow-hidden rounded-2xl border border-amber-200/90 bg-white shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2.5 bg-gradient-to-r from-amber-50 via-yellow-50/70 to-orange-50/60 px-4 py-3 border-b border-amber-100">
-            <div className="flex items-center gap-2.5">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-xs">
-                <Zap className="size-5" />
-              </div>
-              <h2 className="text-sm sm:text-base font-extrabold text-amber-900">
-                လျှပ်စစ်မီးသတင်း
-              </h2>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setShowFbEmbed((v) => !v)}
-                className="rounded-full border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-50 transition"
-              >
-                {showFbEmbed ? "ပိတ်ရန်" : "ဒီမှာဖွင့်ကြည့်ရန်"}
-              </button>
-              <a
-                href={LATEST_FB_POST_PAGE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-1 rounded-full bg-[#1877f2] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:opacity-95"
-              >
-                <span>ကြည့်ရန်</span>
-                <ExternalLink className="size-3.5" />
-              </a>
-            </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setOpenFbElectric((v) => !v)}
+              className="rounded-full border border-amber-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition active:scale-95 hover:bg-amber-50/50"
+            >
+              {openFbElectric ? "ပိတ်ရန်" : "ဒီမှာဖွင့်ကြည့်ရန်"}
+            </button>
+            <a
+              href={FB_ELECTRICITY_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#1877f2] px-4 py-1.5 text-xs font-extrabold text-white shadow-sm transition active:scale-95"
+            >
+              <span>ကြည့်ရန်</span>
+              <ExternalLink className="size-3.5" />
+            </a>
           </div>
 
-          {showFbEmbed ? (
-            <div className="bg-slate-50 p-2">
-              {hydrated && online ? (
-                <div className="flex justify-center overflow-hidden rounded-xl bg-white">
-                  <iframe
-                    title="လျှပ်စစ်မီးသတင်း Facebook Page"
-                    src={LATEST_FB_POST_PLUGIN_SRC}
-                    width="500"
-                    height="380"
-                    className="w-full max-w-[500px] border-0"
-                    scrolling="no"
-                    frameBorder="0"
-                    allowFullScreen
-                    allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
-                  />
-                </div>
-              ) : (
-                <p className="py-4 text-center text-xs text-slate-600">
-                  အင်တာနက် ချိတ်ဆက်ထားမှသာ တိုက်ရိုက် ဖွင့်ကြည့်နိုင်ပါမည်။
-                </p>
-              )}
+          {openFbElectric ? (
+            <div className="mt-3 overflow-hidden rounded-2xl border border-amber-200 bg-white">
+              <iframe
+                title="လျှပ်စစ်မီးသတင်း"
+                src={fbPageEmbedSrc(FB_ELECTRICITY_URL)}
+                className="h-[430px] w-full border-0"
+                scrolling="no"
+                allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+                loading="lazy"
+              />
             </div>
           ) : null}
-        </section>
+        </div>
 
-        {/* 8.5 မိုးလေဝသ Card */}
-        <section className="overflow-hidden rounded-2xl border border-sky-200/90 bg-white shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2.5 bg-gradient-to-r from-sky-50 via-cyan-50/70 to-blue-50/60 px-4 py-3 border-b border-sky-100">
-            <div className="flex items-center gap-2.5">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-xs">
+        {/* 9.5 မိုးလေဝသ Card */}
+        <div className="rounded-3xl border border-sky-200/80 bg-sky-50/80 p-4 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sky-600 text-white shadow-sm">
                 <CloudRain className="size-5" />
               </div>
-              <h2 className="text-sm sm:text-base font-extrabold text-sky-950">
+              <h3 className="text-sm font-extrabold leading-snug text-slate-900">
                 မိုးလေဝသ
-              </h2>
+              </h3>
             </div>
 
             <div className="flex items-center gap-1.5">
@@ -1438,7 +1503,7 @@ function Home() {
                 onClick={() => void loadWeatherVideo()}
                 disabled={weatherLoading}
                 aria-label="ပြန်စစ်ရန်"
-                className="rounded-full border border-sky-200 bg-white px-2.5 py-1.5 text-xs font-bold text-sky-900 hover:bg-sky-50 transition"
+                className="rounded-full border border-sky-200 bg-white px-2.5 py-1.5 text-xs font-bold text-sky-900 shadow-2xs transition active:scale-95 hover:bg-sky-50"
               >
                 <RefreshCw className={`size-3.5 ${weatherLoading ? "animate-spin" : ""}`} />
               </button>
@@ -1446,7 +1511,7 @@ function Home() {
                 href={MOEZALA_WEB_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-1 rounded-full border border-sky-300 bg-white px-3 py-1.5 text-xs font-bold text-sky-900 hover:bg-sky-50 transition"
+                className="inline-flex items-center gap-1 rounded-full border border-sky-300 bg-white px-3 py-1.5 text-xs font-extrabold text-sky-900 shadow-2xs transition active:scale-95 hover:bg-sky-50"
               >
                 <span>Website</span>
                 <ExternalLink className="size-3" />
@@ -1455,17 +1520,17 @@ function Home() {
                 href={WEATHER_YT_CHANNEL_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-1 rounded-full bg-sky-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-sky-700 transition"
+                className="inline-flex items-center gap-1 rounded-full bg-sky-600 px-3.5 py-1.5 text-xs font-extrabold text-white shadow-sm transition active:scale-95 hover:bg-sky-700"
               >
                 <span>YouTube</span>
-                <ExternalLink className="size-3" />
+                <ExternalLink className="size-3.5" />
               </a>
             </div>
           </div>
 
-          <div className="p-3 space-y-2.5">
+          <div className="mt-3 space-y-2.5">
             {weatherVideo.videoId && playingWeatherVideoId === weatherVideo.videoId ? (
-              <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black shadow-inner">
+              <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-inner">
                 <iframe
                   title={weatherVideo.title}
                   src={`https://www.youtube.com/embed/${weatherVideo.videoId}?autoplay=1&rel=0`}
@@ -1477,6 +1542,7 @@ function Home() {
             ) : (
               <button
                 type="button"
+                aria-label={`မိုးလေဝသ ဗီဒီယို ဖွင့်ကြည့်ရန် — ${weatherVideo.title}`}
                 onClick={() => {
                   if (weatherVideo.videoId) {
                     setPlayingWeatherVideoId(weatherVideo.videoId);
@@ -1484,7 +1550,7 @@ function Home() {
                     window.open(weatherVideo.url, "_blank", "noopener,noreferrer");
                   }
                 }}
-                className="group relative block aspect-video w-full overflow-hidden rounded-xl bg-slate-900 shadow-xs focus:outline-none"
+                className="group relative block aspect-video w-full overflow-hidden rounded-2xl bg-slate-900 shadow-2xs focus:outline-none focus:ring-2 focus:ring-sky-500"
               >
                 {weatherVideo.thumbnail ? (
                   <img
@@ -1507,11 +1573,11 @@ function Home() {
               </button>
             )}
 
-            <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start justify-between gap-2 rounded-2xl border border-sky-200/80 bg-white p-3">
               <div className="min-w-0">
-                <h3 className="line-clamp-3 text-sm sm:text-base font-extrabold leading-snug text-slate-900">
+                <h4 className="line-clamp-3 text-xs sm:text-sm font-extrabold leading-snug text-slate-900">
                   {weatherVideo.title}
-                </h3>
+                </h4>
                 {weatherVideo.date ? (
                   <p className="mt-1 text-[11px] font-semibold text-slate-500">
                     {weatherVideo.date}
@@ -1522,66 +1588,61 @@ function Home() {
                 href={weatherVideo.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex shrink-0 items-center gap-1 rounded-full bg-sky-600 px-3 py-1.5 text-[11px] font-bold text-white shadow-xs hover:bg-sky-700"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-sky-600 px-3 py-1.5 text-[11px] font-bold text-white shadow-2xs hover:bg-sky-700"
               >
                 <span>ကြည့်ရန်</span>
                 <ExternalLink className="size-3" />
               </a>
             </div>
           </div>
-        </section>
+        </div>
 
-        {/* 9. လမ်းညွှန် & ကြော်ငြာ */}
-        <section className="space-y-3 pt-2">
-          <div className="flex items-center justify-between px-1">
+        {/* 10. လမ်းညွှန် & ကြော်ငြာ */}
+        <section className="space-y-3 pt-1">
+          <div className="flex items-center justify-between gap-2 px-1">
             <div className="flex items-center gap-2">
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-xs">
+              <span className="flex size-6 items-center justify-center rounded-full bg-emerald-600 text-white">
                 <Compass className="size-3.5" />
               </span>
-              <h2 className="text-base sm:text-lg font-extrabold leading-tight text-emerald-800">
+              <h2 className="text-base font-black text-emerald-900">
                 လမ်းညွှန် & ကြော်ငြာ
               </h2>
             </div>
+
             <Link
               to="/travel"
-              className="flex items-center gap-0.5 text-xs font-extrabold text-emerald-700 hover:underline"
+              className="text-xs font-extrabold text-emerald-700 hover:underline"
             >
-              <span>အားလုံးကြည့်ရန်</span>
-              <ChevronRight className="size-3.5" />
+              အားလုံးကြည့်ရန် &gt;
             </Link>
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-            {townTabs.map((town) => {
-              const active = selectedTown === town;
+            {availableTowns.map((t) => {
+              const active = selectedTown === t;
               return (
                 <button
-                  key={town}
+                  key={t}
                   type="button"
-                  onClick={() => setSelectedTown((prev) => (prev === town ? null : town))}
-                  className={`flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-3 text-left transition active:scale-[0.98] ${
+                  onClick={() => setSelectedTown((prev) => (prev === t ? null : t))}
+                  className={`flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border px-2.5 py-2.5 text-center transition active:scale-[0.98] ${
                     active
                       ? "border-emerald-600 bg-emerald-600 text-white shadow-sm"
                       : "border-emerald-200/90 bg-white text-emerald-900 shadow-2xs hover:bg-emerald-50"
                   }`}
                 >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span
-                      className={`flex size-7 shrink-0 items-center justify-center rounded-full ${
-                        active
-                          ? "bg-white/20 text-white"
-                          : "bg-emerald-100 text-emerald-700"
-                      }`}
-                    >
-                      <MapPin className="size-3.5" />
-                    </span>
-                    <span className="truncate text-sm font-extrabold">{town}</span>
-                  </div>
-                  <ChevronRight
-                    className={`size-4 shrink-0 transition-transform ${
-                      active ? "rotate-90 text-white" : "text-emerald-600"
+                  <span
+                    className={`flex size-6 shrink-0 items-center justify-center rounded-full ${
+                      active
+                        ? "bg-white/20 text-white"
+                        : "bg-emerald-100 text-emerald-700"
                     }`}
-                  />
+                  >
+                    <MapPin className="size-3.5" />
+                  </span>
+                  <span className="break-words text-[13px] sm:text-sm font-extrabold leading-snug">
+                    {t}
+                  </span>
                 </button>
               );
             })}
@@ -1604,228 +1665,153 @@ function Home() {
 
               {filteredTravelPosts.length > 0 ? (
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                  {filteredTravelPosts.map((post) => (
-                    <button
-                      key={post.id}
-                      type="button"
-                      onClick={() => setActiveTravelModal(post)}
-                      className="group flex flex-col justify-between rounded-2xl border border-emerald-200/90 bg-white p-3.5 text-left shadow-sm transition active:scale-[0.98] hover:shadow-md"
-                    >
-                      <div>
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100/90 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-800">
-                          <MapPin className="size-3 shrink-0" />
-                          <span>{post.town}</span>
-                        </span>
-
-                        <h3 className="mt-2 line-clamp-2 text-sm font-extrabold leading-snug text-slate-900">
-                          {post.title}
-                        </h3>
-
-                        {post.content ? (
-                          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600">
-                            {post.content}
+                  {filteredTravelPosts.map((post) => {
+                    const postTown = townOf(post);
+                    return (
+                      <button
+                        key={post.id}
+                        type="button"
+                        onClick={() => setSelectedTravelPost(post)}
+                        className="flex min-h-[132px] flex-col justify-between rounded-2xl border border-emerald-200/80 bg-white p-3 text-left shadow-2xs transition active:scale-[0.98] hover:border-emerald-400"
+                      >
+                        <div className="space-y-1.5">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700">
+                            <MapPin className="size-2.5" />
+                            {postTown}
+                          </span>
+                          <p className="line-clamp-2 break-words text-xs font-extrabold leading-snug text-slate-900">
+                            {post.name}
                           </p>
-                        ) : null}
-                      </div>
+                          <p className="line-clamp-2 break-words text-[11px] leading-snug text-slate-500">
+                            {post.description}
+                          </p>
+                        </div>
 
-                      <div className="mt-3 flex items-center justify-between pt-1 text-xs font-extrabold text-emerald-700">
-                        <span>{post.category}</span>
-                        <ChevronRight className="size-3.5 opacity-80 transition group-hover:translate-x-0.5" />
-                      </div>
-                    </button>
-                  ))}
+                        <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-1.5 text-[10px] font-bold text-emerald-700">
+                          <span className="truncate">
+                            {post.category && post.category !== "-" ? post.category : "လမ်းညွှန်"}
+                          </span>
+                          <ChevronRight className="size-3 shrink-0" />
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               ) : (
-                <div className="rounded-2xl border border-emerald-100 bg-white p-4 text-center text-xs font-semibold text-slate-500">
-                  {selectedTown} မြို့အတွက် လမ်းညွှန် & ကြော်ငြာ မရှိသေးပါ။
+                <div className="rounded-2xl border border-dashed border-emerald-200 bg-white p-4 text-center text-xs text-muted-foreground">
+                  {travelCache.loading
+                    ? "ရယူနေသည်…"
+                    : `${selectedTown} မြို့အတွက် ကြော်ငြာ မရှိသေးပါ။`}
                 </div>
               )}
             </div>
           ) : null}
         </section>
 
-        {/* 10. BREAKING NEWS */}
-        {regularBreakingNews.length > 0 ? (
-          <section className="space-y-3 pt-2">
-            <div className="flex items-center justify-between px-1">
-              <div className="flex items-center gap-2">
-                <span className="flex size-6 items-center justify-center rounded-full bg-red-600 text-white shadow-xs">
-                  <Flame className="size-3.5" />
-                </span>
-                <h2 className="text-sm font-extrabold tracking-wide text-red-700">
-                  BREAKING NEWS
-                </h2>
-              </div>
-              <Link
-                to="/update-news"
-                className="flex items-center gap-0.5 text-xs font-bold text-[#0d6efd] hover:underline"
-              >
-                <span>အားလုံးကြည့်ရန်</span>
-                <ChevronRight className="size-3.5" />
-              </Link>
+        {/* 11. BREAKING NEWS Section */}
+        <section className="space-y-3 pt-1">
+          <div className="flex items-center justify-between gap-2 px-1">
+            <div className="flex items-center gap-2">
+              <span className="flex size-6 items-center justify-center rounded-full bg-red-600 text-white">
+                <Flame className="size-3.5" />
+              </span>
+              <h2 className="text-base font-black tracking-wide text-red-600">
+                BREAKING NEWS
+              </h2>
             </div>
 
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedMonth("latest");
-                  setOpenNewsId(null);
-                }}
-                className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
-                  selectedMonth === "latest"
-                    ? "bg-red-600 text-white shadow-xs"
-                    : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50"
-                }`}
-              >
-                နောက်ဆုံး {mmNum(String(Math.min(regularBreakingNews.length, LATEST_NEWS_LIMIT)))} ပုဒ်
-              </button>
+            <Link
+              to="/update-news"
+              className="text-xs font-extrabold text-blue-600 hover:underline"
+            >
+              အားလုံးကြည့်ရန် &gt;
+            </Link>
+          </div>
 
-              {monthGroups.map((group) => {
-                const active = selectedMonth === group.key;
+          <div className="flex gap-2 overflow-x-auto px-1 pb-1">
+            <button
+              type="button"
+              onClick={() => setNewsFilter("LATEST")}
+              className={`shrink-0 rounded-full px-3 py-1 text-xs font-extrabold transition active:scale-95 ${
+                newsFilter === "LATEST"
+                  ? "bg-red-600 text-white shadow-2xs"
+                  : "border border-slate-200 bg-white text-slate-700 hover:bg-rose-50"
+              }`}
+            >
+              နောက်ဆုံး {mmNum(String(Math.min(regularNewsPreview.length, 20) || 20))} ပုဒ်
+            </button>
+
+            {newsMonths.map((m) => {
+              const active = newsFilter === m.key;
+              return (
+                <button
+                  key={m.key}
+                  type="button"
+                  onClick={() => setNewsFilter(m.key)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition active:scale-95 ${
+                    active
+                      ? "bg-red-600 text-white shadow-2xs"
+                      : "border border-slate-200 bg-white text-slate-700 hover:bg-rose-50"
+                  }`}
+                >
+                  <Calendar className={`size-3.5 ${active ? "text-white" : "text-slate-500"}`} />
+                  {m.label} ({mmNum(String(m.count))})
+                </button>
+              );
+            })}
+          </div>
+
+          {filteredNewsPreview.length > 0 ? (
+            <div className="grid grid-cols-2 gap-2.5">
+              {filteredNewsPreview.map((item, idx) => {
+                const isStarred = (item.sort_order ?? 0) > 0;
+                const d = item.created_at ? new Date(item.created_at) : now;
+                const dateLabel = `${mmNum(String(d.getDate()))} ${MM_MONTHS[d.getMonth()]}`;
                 return (
                   <button
-                    key={group.key}
+                    key={item.id}
                     type="button"
-                    onClick={() => {
-                      setSelectedMonth(group.key);
-                      setOpenNewsId(null);
-                    }}
-                    className={`flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold transition ${
-                      active
-                        ? "bg-[#0d6efd] text-white shadow-xs"
-                        : "bg-white text-[#0b3c78] border border-blue-200/80 hover:bg-blue-50"
+                    onClick={() => setSelectedNewsItem(item)}
+                    className={`flex min-h-[126px] flex-col justify-between rounded-2xl border bg-white p-3 text-left shadow-2xs transition active:scale-[0.98] hover:border-rose-300 ${
+                      isStarred ? "border-amber-400 ring-1 ring-amber-300" : "border-rose-100"
                     }`}
                   >
-                    <Archive className="size-3" />
-                    <span>{group.label}</span>
-                    <span className="opacity-80">({mmNum(String(group.items.length))})</span>
+                    <p
+                      className="line-clamp-4 break-words text-xs font-extrabold leading-relaxed text-slate-900"
+                      style={{ color: item.title_color || undefined }}
+                    >
+                      {isStarred ? "⭐ " : ""}
+                      {item.title}
+                    </p>
+
+                    <div className="mt-2.5 flex w-full items-end justify-between gap-1 border-t border-slate-100 pt-2 text-[10px] font-bold">
+                      <span className="text-rose-600">
+                        #{mmNum(String(idx + 1))} · {dateLabel}
+                      </span>
+                      <span className="inline-flex items-center gap-0.5 text-slate-600">
+                        ဖတ်ရန် <ChevronRight className="size-3" />
+                      </span>
+                    </div>
                   </button>
                 );
               })}
             </div>
+          ) : (
+            <Link
+              to="/update-news"
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-red-600 to-rose-600 p-4 text-sm font-extrabold text-white shadow-sm"
+            >
+              <Flame className="size-4" /> BREAKING NEWS ဖတ်ရှုရန်
+            </Link>
+          )}
+        </section>
 
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-              {displayedNews.map((news, idx) => {
-                const isSelected = openNewsId === news.id;
-                const styleObj =
-                  HEADLINE_CARD_STYLES[news.title_color] ??
-                  HEADLINE_CARD_STYLES[fallbackKeys[idx % fallbackKeys.length]];
-                const dateLabel = formatShortMmDate(news.created_at);
-                return (
-                  <Fragment key={news.id}>
-                    <button
-                      type="button"
-                      onClick={() => handleBreakingCardClick(news)}
-                      className={`group flex flex-col justify-between rounded-2xl border p-3.5 text-left shadow-sm transition active:scale-[0.98] hover:shadow-md ${
-                        styleObj.card
-                      } ${isSelected ? styleObj.ring : ""}`}
-                    >
-                      <p className="line-clamp-3 text-xs sm:text-sm font-extrabold leading-snug">
-                        {news.title}
-                      </p>
-                      <div className="mt-2.5 flex items-center justify-between text-[10px] font-bold opacity-75">
-                        <span>
-                          #{mmNum(String(idx + 1))}
-                          {dateLabel ? ` · ${dateLabel}` : ""}
-                        </span>
-                        <span className="flex items-center gap-0.5">
-                          {isSelected ? "ပိတ်ရန်" : "ဖတ်ရန်"} <ChevronRight className="size-3" />
-                        </span>
-                      </div>
-                    </button>
-
-                    {isSelected ? (
-                      <div className="col-span-2 sm:col-span-3 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-md">
-                        <div
-                          className={`flex items-center justify-between gap-2 bg-gradient-to-r ${styleObj.header} px-4 py-3 text-white`}
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <Flame className="size-4 shrink-0" />
-                            <h3 className="text-xs sm:text-sm font-extrabold leading-snug">
-                              {news.title}
-                            </h3>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setOpenNewsId(null)}
-                            aria-label="ပိတ်ရန်"
-                            className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white/20 hover:bg-white/30 transition"
-                          >
-                            <X className="size-4" />
-                          </button>
-                        </div>
-
-                        <div className="space-y-3 p-4">
-                          {news.audio_url?.trim() ? (
-                            <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                              <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#0b3c78]">
-                                <Volume2 className="size-4" /> အသံဖိုင် နားဆင်ရန်
-                              </p>
-                              <audio
-                                controls
-                                preload="none"
-                                src={news.audio_url}
-                                className="w-full"
-                              />
-                            </div>
-                          ) : null}
-
-                          {news.content?.trim() ? (
-                            <div className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800">
-                              {news.content}
-                            </div>
-                          ) : null}
-
-                          {news.website_url?.trim() ? (
-                            <Button
-                              type="button"
-                              onClick={() => {
-                                const target = normalizeExternalUrl(news.website_url);
-                                if (target) window.open(target, "_blank", "noopener,noreferrer");
-                              }}
-                              className="h-10 w-full gap-2 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 text-xs sm:text-sm font-extrabold text-white"
-                            >
-                              <ExternalLink className="size-4" /> Website / လင့်ခ်သို့ ဝင်ရောက်ကြည့်ရှုရန်
-                            </Button>
-                          ) : null}
-
-                          <div className="grid grid-cols-2 gap-2 pt-1">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              className="text-xs font-bold"
-                              onClick={() => void handleCopyNews(news)}
-                            >
-                              <Copy className="mr-1.5 size-3.5" /> Copy ကူးမည်
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              className="text-xs font-bold"
-                              onClick={() => void handleShareNews(news)}
-                            >
-                              <Share2 className="mr-1.5 size-3.5" /> မျှဝေမည်
-                            </Button>
-                          </div>
-                        </div>
-                      </div>
-                    ) : null}
-                  </Fragment>
-                );
-              })}
-            </div>
-          </section>
-        ) : null}
-
-        {/* 11. BBC News မြန်မာ (Header မပါဘဲ ကျစ်ကျစ်လျစ်လျစ် ပြသခြင်း) */}
+        {/* BBC News မြန်မာ */}
         {latestBbcVideo ? (
-          <section className="overflow-hidden rounded-2xl border border-red-200/90 bg-white shadow-sm">
-            <div className="p-3 space-y-2.5">
+          <section className="overflow-hidden rounded-3xl border border-red-200/90 bg-white shadow-sm">
+            <div className="space-y-2.5 p-3">
               {bbcYouTubeId && playingBbcVideoId === bbcYouTubeId ? (
-                <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black shadow-inner">
+                <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-inner">
                   <iframe
                     title={latestBbcVideo.title}
                     src={`https://www.youtube.com/embed/${bbcYouTubeId}?autoplay=1&rel=0`}
@@ -1837,6 +1823,7 @@ function Home() {
               ) : (
                 <button
                   type="button"
+                  aria-label={`BBC News မြန်မာ ဗီဒီယို ဖွင့်ကြည့်ရန် — ${latestBbcVideo.title}`}
                   onClick={() => {
                     if (bbcYouTubeId) {
                       setPlayingBbcVideoId(bbcYouTubeId);
@@ -1845,16 +1832,18 @@ function Home() {
                       if (target) window.open(target, "_blank", "noopener,noreferrer");
                     }
                   }}
-                  className="group relative block aspect-video w-full overflow-hidden rounded-xl bg-slate-900 shadow-xs focus:outline-none"
+                  className="group relative block aspect-video w-full overflow-hidden rounded-2xl bg-slate-900 shadow-2xs focus:outline-none focus:ring-2 focus:ring-red-500"
                 >
-                  <img
-                    src={
-                      latestBbcVideo.audio_url?.trim() ||
-                      (bbcYouTubeId ? `https://i.ytimg.com/vi/${bbcYouTubeId}/hqdefault.jpg` : "")
-                    }
-                    alt={latestBbcVideo.title}
-                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105 group-hover:opacity-90"
-                  />
+                  {latestBbcVideo.audio_url?.trim() || bbcYouTubeId ? (
+                    <img
+                      src={
+                        latestBbcVideo.audio_url?.trim() ||
+                        `https://i.ytimg.com/vi/${bbcYouTubeId}/hqdefault.jpg`
+                      }
+                      alt={latestBbcVideo.title}
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-105 group-hover:opacity-90"
+                    />
+                  ) : null}
                   <div className="absolute inset-0 flex items-center justify-center bg-black/25 transition group-hover:bg-black/35">
                     <div className="flex size-14 items-center justify-center rounded-full bg-[#ff0000] text-white shadow-lg transition group-hover:scale-110">
                       <Play className="ml-0.5 size-7 fill-white" />
@@ -1871,12 +1860,12 @@ function Home() {
 
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <h3 className="line-clamp-3 text-sm sm:text-base font-extrabold leading-snug text-slate-900">
+                  <h3 className="line-clamp-3 text-sm font-extrabold leading-snug text-slate-900 sm:text-base">
                     {latestBbcVideo.title}
                   </h3>
                   {latestBbcVideo.created_at ? (
                     <p className="mt-1 text-[11px] font-semibold text-slate-500">
-                      {formatShortMmDate(latestBbcVideo.created_at)}
+                      {formatShortNewsDate(latestBbcVideo.created_at)}
                     </p>
                   ) : null}
                 </div>
@@ -1885,7 +1874,7 @@ function Home() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="YouTube တွင်ကြည့်ရန်"
-                  className="flex shrink-0 items-center gap-1 rounded-full bg-[#bb1919] px-3 py-1.5 text-[11px] font-bold text-white shadow-xs hover:opacity-95"
+                  className="flex shrink-0 items-center gap-1 rounded-full bg-[#bb1919] px-3 py-1.5 text-[11px] font-bold text-white shadow-2xs hover:opacity-95"
                 >
                   <span>YouTube</span>
                   <ExternalLink className="size-3" />
@@ -1895,12 +1884,12 @@ function Home() {
           </section>
         ) : null}
 
-        {/* 11.5 CNI TV Channel (@CNITVChannel — BBC YouTube အောက်တွင် ပြသခြင်း) */}
+        {/* CNI TV Channel — BBC News မြန်မာ အောက်တွင် ကျစ်ကျစ်လျစ်လျစ် ပြသရန် */}
         {latestCniVideo ? (
-          <section className="overflow-hidden rounded-2xl border border-rose-200/90 bg-white shadow-sm">
-            <div className="p-3 space-y-2.5">
+          <section className="overflow-hidden rounded-3xl border border-rose-200/90 bg-white shadow-sm">
+            <div className="space-y-2.5 p-3">
               {cniYouTubeId && playingCniVideoId === cniYouTubeId ? (
-                <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black shadow-inner">
+                <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-inner">
                   <iframe
                     title={latestCniVideo.title}
                     src={`https://www.youtube.com/embed/${cniYouTubeId}?autoplay=1&rel=0`}
@@ -1912,6 +1901,7 @@ function Home() {
               ) : (
                 <button
                   type="button"
+                  aria-label={`CNI TV Channel ဗီဒီယို ဖွင့်ကြည့်ရန် — ${latestCniVideo.title}`}
                   onClick={() => {
                     if (cniYouTubeId) {
                       setPlayingCniVideoId(cniYouTubeId);
@@ -1920,16 +1910,18 @@ function Home() {
                       if (target) window.open(target, "_blank", "noopener,noreferrer");
                     }
                   }}
-                  className="group relative block aspect-video w-full overflow-hidden rounded-xl bg-slate-900 shadow-xs focus:outline-none"
+                  className="group relative block aspect-video w-full overflow-hidden rounded-2xl bg-slate-900 shadow-2xs focus:outline-none focus:ring-2 focus:ring-rose-600"
                 >
-                  <img
-                    src={
-                      latestCniVideo.audio_url?.trim() ||
-                      (cniYouTubeId ? `https://i.ytimg.com/vi/${cniYouTubeId}/hqdefault.jpg` : "")
-                    }
-                    alt={latestCniVideo.title}
-                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105 group-hover:opacity-90"
-                  />
+                  {latestCniVideo.audio_url?.trim() || cniYouTubeId ? (
+                    <img
+                      src={
+                        latestCniVideo.audio_url?.trim() ||
+                        `https://i.ytimg.com/vi/${cniYouTubeId}/hqdefault.jpg`
+                      }
+                      alt={latestCniVideo.title}
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-105 group-hover:opacity-90"
+                    />
+                  ) : null}
                   <div className="absolute inset-0 flex items-center justify-center bg-black/25 transition group-hover:bg-black/35">
                     <div className="flex size-14 items-center justify-center rounded-full bg-[#ff0000] text-white shadow-lg transition group-hover:scale-110">
                       <Play className="ml-0.5 size-7 fill-white" />
@@ -1946,12 +1938,12 @@ function Home() {
 
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <h3 className="line-clamp-3 text-sm sm:text-base font-extrabold leading-snug text-slate-900">
+                  <h3 className="line-clamp-3 text-sm font-extrabold leading-snug text-slate-900 sm:text-base">
                     {latestCniVideo.title}
                   </h3>
                   {latestCniVideo.created_at ? (
                     <p className="mt-1 text-[11px] font-semibold text-slate-500">
-                      {formatShortMmDate(latestCniVideo.created_at) || latestCniVideo.created_at}
+                      {formatShortNewsDate(latestCniVideo.created_at)}
                     </p>
                   ) : null}
                 </div>
@@ -1960,7 +1952,7 @@ function Home() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="YouTube တွင်ကြည့်ရန်"
-                  className="flex shrink-0 items-center gap-1 rounded-full bg-[#d90429] px-3 py-1.5 text-[11px] font-bold text-white shadow-xs hover:opacity-95"
+                  className="flex shrink-0 items-center gap-1 rounded-full bg-[#d90429] px-3 py-1.5 text-[11px] font-bold text-white shadow-2xs hover:opacity-95"
                 >
                   <span>YouTube</span>
                   <ExternalLink className="size-3" />
@@ -1970,12 +1962,12 @@ function Home() {
           </section>
         ) : null}
 
-        {/* 12. Myitkyina News Journal (BBC / CNI အောက်တွင် ကျစ်ကျစ်လျစ်လျစ် ပြသခြင်း) */}
+        {/* Myitkyina News Journal */}
         {latestMnjVideo ? (
-          <section className="overflow-hidden rounded-2xl border border-emerald-200/90 bg-white shadow-sm">
-            <div className="p-3 space-y-2.5">
+          <section className="overflow-hidden rounded-3xl border border-emerald-200/90 bg-white shadow-sm">
+            <div className="space-y-2.5 p-3">
               {mnjYouTubeId && playingMnjVideoId === mnjYouTubeId ? (
-                <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black shadow-inner">
+                <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-inner">
                   <iframe
                     title={latestMnjVideo.title}
                     src={`https://www.youtube.com/embed/${mnjYouTubeId}?autoplay=1&rel=0`}
@@ -1987,6 +1979,7 @@ function Home() {
               ) : (
                 <button
                   type="button"
+                  aria-label={`Myitkyina News Journal ဗီဒီယို ဖွင့်ကြည့်ရန် — ${latestMnjVideo.title}`}
                   onClick={() => {
                     if (mnjYouTubeId) {
                       setPlayingMnjVideoId(mnjYouTubeId);
@@ -1995,16 +1988,18 @@ function Home() {
                       if (target) window.open(target, "_blank", "noopener,noreferrer");
                     }
                   }}
-                  className="group relative block aspect-video w-full overflow-hidden rounded-xl bg-slate-900 shadow-xs focus:outline-none"
+                  className="group relative block aspect-video w-full overflow-hidden rounded-2xl bg-slate-900 shadow-2xs focus:outline-none focus:ring-2 focus:ring-emerald-600"
                 >
-                  <img
-                    src={
-                      latestMnjVideo.audio_url?.trim() ||
-                      (mnjYouTubeId ? `https://i.ytimg.com/vi/${mnjYouTubeId}/hqdefault.jpg` : "")
-                    }
-                    alt={latestMnjVideo.title}
-                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105 group-hover:opacity-90"
-                  />
+                  {latestMnjVideo.audio_url?.trim() || mnjYouTubeId ? (
+                    <img
+                      src={
+                        latestMnjVideo.audio_url?.trim() ||
+                        `https://i.ytimg.com/vi/${mnjYouTubeId}/hqdefault.jpg`
+                      }
+                      alt={latestMnjVideo.title}
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-105 group-hover:opacity-90"
+                    />
+                  ) : null}
                   <div className="absolute inset-0 flex items-center justify-center bg-black/25 transition group-hover:bg-black/35">
                     <div className="flex size-14 items-center justify-center rounded-full bg-[#ff0000] text-white shadow-lg transition group-hover:scale-110">
                       <Play className="ml-0.5 size-7 fill-white" />
@@ -2021,12 +2016,12 @@ function Home() {
 
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <h3 className="line-clamp-3 text-sm sm:text-base font-extrabold leading-snug text-slate-900">
+                  <h3 className="line-clamp-3 text-sm font-extrabold leading-snug text-slate-900 sm:text-base">
                     {latestMnjVideo.title}
                   </h3>
                   {latestMnjVideo.created_at ? (
                     <p className="mt-1 text-[11px] font-semibold text-slate-500">
-                      {formatShortMmDate(latestMnjVideo.created_at)}
+                      {formatShortNewsDate(latestMnjVideo.created_at)}
                     </p>
                   ) : null}
                 </div>
@@ -2035,7 +2030,7 @@ function Home() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="YouTube တွင်ကြည့်ရန်"
-                  className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-700 px-3 py-1.5 text-[11px] font-bold text-white shadow-xs hover:opacity-95"
+                  className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-700 px-3 py-1.5 text-[11px] font-bold text-white shadow-2xs hover:opacity-95"
                 >
                   <span>YouTube</span>
                   <ExternalLink className="size-3" />
@@ -2045,12 +2040,12 @@ function Home() {
           </section>
         ) : null}
 
-        {/* 13. Voice Of Myanmar */}
+        {/* Voice Of Myanmar */}
         {latestVomVideo ? (
-          <section className="overflow-hidden rounded-2xl border border-blue-200/90 bg-white shadow-sm">
-            <div className="p-3 space-y-2.5">
+          <section className="overflow-hidden rounded-3xl border border-blue-200/90 bg-white shadow-sm">
+            <div className="space-y-2.5 p-3">
               {vomYouTubeId && playingVomVideoId === vomYouTubeId ? (
-                <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black shadow-inner">
+                <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-inner">
                   <iframe
                     title={latestVomVideo.title}
                     src={`https://www.youtube.com/embed/${vomYouTubeId}?autoplay=1&rel=0`}
@@ -2062,6 +2057,7 @@ function Home() {
               ) : (
                 <button
                   type="button"
+                  aria-label={`Voice Of Myanmar ဗီဒီယို ဖွင့်ကြည့်ရန် — ${latestVomVideo.title}`}
                   onClick={() => {
                     if (vomYouTubeId) {
                       setPlayingVomVideoId(vomYouTubeId);
@@ -2070,16 +2066,18 @@ function Home() {
                       if (target) window.open(target, "_blank", "noopener,noreferrer");
                     }
                   }}
-                  className="group relative block aspect-video w-full overflow-hidden rounded-xl bg-slate-900 shadow-xs focus:outline-none"
+                  className="group relative block aspect-video w-full overflow-hidden rounded-2xl bg-slate-900 shadow-2xs focus:outline-none focus:ring-2 focus:ring-blue-600"
                 >
-                  <img
-                    src={
-                      latestVomVideo.audio_url?.trim() ||
-                      (vomYouTubeId ? `https://i.ytimg.com/vi/${vomYouTubeId}/hqdefault.jpg` : "")
-                    }
-                    alt={latestVomVideo.title}
-                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105 group-hover:opacity-90"
-                  />
+                  {latestVomVideo.audio_url?.trim() || vomYouTubeId ? (
+                    <img
+                      src={
+                        latestVomVideo.audio_url?.trim() ||
+                        `https://i.ytimg.com/vi/${vomYouTubeId}/hqdefault.jpg`
+                      }
+                      alt={latestVomVideo.title}
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-105 group-hover:opacity-90"
+                    />
+                  ) : null}
                   <div className="absolute inset-0 flex items-center justify-center bg-black/25 transition group-hover:bg-black/35">
                     <div className="flex size-14 items-center justify-center rounded-full bg-[#ff0000] text-white shadow-lg transition group-hover:scale-110">
                       <Play className="ml-0.5 size-7 fill-white" />
@@ -2096,12 +2094,12 @@ function Home() {
 
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <h3 className="line-clamp-3 text-sm sm:text-base font-extrabold leading-snug text-slate-900">
+                  <h3 className="line-clamp-3 text-sm font-extrabold leading-snug text-slate-900 sm:text-base">
                     {latestVomVideo.title}
                   </h3>
                   {latestVomVideo.created_at ? (
                     <p className="mt-1 text-[11px] font-semibold text-slate-500">
-                      {formatShortMmDate(latestVomVideo.created_at)}
+                      {formatShortNewsDate(latestVomVideo.created_at)}
                     </p>
                   ) : null}
                 </div>
@@ -2110,7 +2108,7 @@ function Home() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="YouTube တွင်ကြည့်ရန်"
-                  className="flex shrink-0 items-center gap-1 rounded-full bg-[#0b5ed7] px-3 py-1.5 text-[11px] font-bold text-white shadow-xs hover:opacity-95"
+                  className="flex shrink-0 items-center gap-1 rounded-full bg-[#0b5ed7] px-3 py-1.5 text-[11px] font-bold text-white shadow-2xs hover:opacity-95"
                 >
                   <span>YouTube</span>
                   <ExternalLink className="size-3" />
@@ -2120,12 +2118,12 @@ function Home() {
           </section>
         ) : null}
 
-        {/* 14. TBH Labs */}
+        {/* TBH Labs */}
         {latestTbhVideo ? (
-          <section className="overflow-hidden rounded-2xl border border-purple-200/90 bg-white shadow-sm">
-            <div className="p-3 space-y-2.5">
+          <section className="overflow-hidden rounded-3xl border border-purple-200/90 bg-white shadow-sm">
+            <div className="space-y-2.5 p-3">
               {tbhYouTubeId && playingTbhVideoId === tbhYouTubeId ? (
-                <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black shadow-inner">
+                <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-inner">
                   <iframe
                     title={latestTbhVideo.title}
                     src={`https://www.youtube.com/embed/${tbhYouTubeId}?autoplay=1&rel=0`}
@@ -2137,6 +2135,7 @@ function Home() {
               ) : (
                 <button
                   type="button"
+                  aria-label={`TBH Labs ဗီဒီယို ဖွင့်ကြည့်ရန် — ${latestTbhVideo.title}`}
                   onClick={() => {
                     if (tbhYouTubeId) {
                       setPlayingTbhVideoId(tbhYouTubeId);
@@ -2145,16 +2144,18 @@ function Home() {
                       if (target) window.open(target, "_blank", "noopener,noreferrer");
                     }
                   }}
-                  className="group relative block aspect-video w-full overflow-hidden rounded-xl bg-slate-900 shadow-xs focus:outline-none"
+                  className="group relative block aspect-video w-full overflow-hidden rounded-2xl bg-slate-900 shadow-2xs focus:outline-none focus:ring-2 focus:ring-purple-600"
                 >
-                  <img
-                    src={
-                      latestTbhVideo.audio_url?.trim() ||
-                      (tbhYouTubeId ? `https://i.ytimg.com/vi/${tbhYouTubeId}/hqdefault.jpg` : "")
-                    }
-                    alt={latestTbhVideo.title}
-                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105 group-hover:opacity-90"
-                  />
+                  {latestTbhVideo.audio_url?.trim() || tbhYouTubeId ? (
+                    <img
+                      src={
+                        latestTbhVideo.audio_url?.trim() ||
+                        `https://i.ytimg.com/vi/${tbhYouTubeId}/hqdefault.jpg`
+                      }
+                      alt={latestTbhVideo.title}
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-105 group-hover:opacity-90"
+                    />
+                  ) : null}
                   <div className="absolute inset-0 flex items-center justify-center bg-black/25 transition group-hover:bg-black/35">
                     <div className="flex size-14 items-center justify-center rounded-full bg-[#ff0000] text-white shadow-lg transition group-hover:scale-110">
                       <Play className="ml-0.5 size-7 fill-white" />
@@ -2171,12 +2172,12 @@ function Home() {
 
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <h3 className="line-clamp-3 text-sm sm:text-base font-extrabold leading-snug text-slate-900">
+                  <h3 className="line-clamp-3 text-sm font-extrabold leading-snug text-slate-900 sm:text-base">
                     {latestTbhVideo.title}
                   </h3>
                   {latestTbhVideo.created_at ? (
                     <p className="mt-1 text-[11px] font-semibold text-slate-500">
-                      {formatShortMmDate(latestTbhVideo.created_at)}
+                      {formatShortNewsDate(latestTbhVideo.created_at)}
                     </p>
                   ) : null}
                 </div>
@@ -2185,7 +2186,7 @@ function Home() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="YouTube တွင်ကြည့်ရန်"
-                  className="flex shrink-0 items-center gap-1 rounded-full bg-purple-700 px-3 py-1.5 text-[11px] font-bold text-white shadow-xs hover:opacity-95"
+                  className="flex shrink-0 items-center gap-1 rounded-full bg-purple-700 px-3 py-1.5 text-[11px] font-bold text-white shadow-2xs hover:opacity-95"
                 >
                   <span>YouTube</span>
                   <ExternalLink className="size-3" />
@@ -2195,23 +2196,103 @@ function Home() {
           </section>
         ) : null}
 
-        {/* 15. District Guide (@mohnyin.com) TikTok */}
+        {/* District Guide (@mohnyin.com) TikTok */}
         {latestTiktokPost ? (
-          <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
-            <div className="p-3 space-y-2.5">
+          <section className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-sm">
+            <div className="space-y-2.5 p-3">
               {tiktokVideoId && playingTiktokVideoId === tiktokVideoId ? (
-                <div className="relative mx-auto aspect-[9/16] max-h-[540px] w-full max-w-[325px] overflow-hidden rounded-xl bg-black shadow-inner">
-                  <iframe
-                    title={latestTiktokPost.title}
-                    src={`https://www.tiktok.com/embed/v2/${tiktokVideoId}`}
-                    className="h-full w-full border-0"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
-                    allowFullScreen
-                  />
-                </div>
+                (() => {
+                  const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
+                  const isAppWebView =
+                    typeof window !== "undefined" &&
+                    (window.location.protocol === "capacitor:" ||
+                      window.location.hostname === "localhost" ||
+                      /\bwv\b/i.test(ua));
+
+                  if (isAppWebView) {
+                    const rawContent = latestTiktokPost.content?.trim() ?? "";
+                    const isPlaceholder =
+                      rawContent.includes("နောက်ဆုံးရ TikTok Post") ||
+                      rawContent.includes("နောက်ဆုံး ရ TikTok Post");
+                    const dbContent = !isPlaceholder ? rawContent : "";
+
+                    const fullText =
+                      dbContent ||
+                      (tiktokFullCaption && !tiktokFullCaption.endsWith("...")
+                        ? tiktokFullCaption
+                        : "") ||
+                      latestTiktokPost.title;
+
+                    return (
+                      <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-950 p-3.5 text-white">
+                        {latestTiktokPost.audio_url?.trim() ? (
+                          <div className="overflow-hidden rounded-xl bg-black">
+                            <img
+                              src={latestTiktokPost.audio_url.trim()}
+                              alt={latestTiktokPost.title}
+                              className="max-h-[420px] w-full object-contain"
+                            />
+                          </div>
+                        ) : null}
+
+                        <div className="space-y-2 px-0.5">
+                          <span className="inline-block rounded-md bg-white/15 px-2.5 py-0.5 text-[11px] font-extrabold text-cyan-300">
+                            TikTok · @mohnyin.com
+                          </span>
+                          <p className="whitespace-pre-wrap break-words text-sm font-bold leading-relaxed text-white">
+                            {fullText}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => setPlayingTiktokVideoId(null)}
+                            className="shrink-0 whitespace-nowrap rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-bold text-white"
+                          >
+                            ပိတ်ရန်
+                          </button>
+                          <a
+                            href={normalizeExternalUrl(latestTiktokPost.website_url)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-cyan-400 px-4 py-2 text-xs font-extrabold text-slate-950"
+                          >
+                            <span>TikTok တွင် ကြည့်ရန်</span>
+                            <ExternalLink className="size-3.5" />
+                          </a>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div className="space-y-2">
+                      <div className="relative mx-auto aspect-[9/16] max-h-[540px] w-full max-w-[325px] overflow-hidden rounded-2xl bg-black shadow-inner">
+                        <iframe
+                          title={latestTiktokPost.title}
+                          src={`https://www.tiktok.com/embed/v2/${tiktokVideoId}`}
+                          className="h-full w-full border-0"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+                          allowFullScreen
+                        />
+                      </div>
+                      <div className="flex items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setPlayingTiktokVideoId(null)}
+                          className="rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-700"
+                        >
+                          ပိတ်ရန်
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()
               ) : (
                 <button
                   type="button"
+                  aria-label={`District Guide (@mohnyin.com) TikTok ဗီဒီယို ဖွင့်ကြည့်ရန် — ${latestTiktokPost.title}`}
                   onClick={() => {
                     if (tiktokVideoId) {
                       setPlayingTiktokVideoId(tiktokVideoId);
@@ -2220,7 +2301,7 @@ function Home() {
                       if (target) window.open(target, "_blank", "noopener,noreferrer");
                     }
                   }}
-                  className="group relative block aspect-[4/3] w-full overflow-hidden rounded-xl bg-gradient-to-br from-slate-900 via-zinc-900 to-neutral-800 shadow-xs focus:outline-none"
+                  className="group relative block aspect-[4/3] w-full overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-zinc-900 to-neutral-800 shadow-2xs focus:outline-none focus:ring-2 focus:ring-slate-900"
                 >
                   {latestTiktokPost.audio_url?.trim() ? (
                     <img
@@ -2254,12 +2335,12 @@ function Home() {
 
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <h3 className="line-clamp-3 text-sm sm:text-base font-extrabold leading-snug text-slate-900">
+                  <h3 className="line-clamp-3 text-sm font-extrabold leading-snug text-slate-900 sm:text-base">
                     {latestTiktokPost.title}
                   </h3>
                   {latestTiktokPost.created_at ? (
                     <p className="mt-1 text-[11px] font-semibold text-slate-500">
-                      {formatShortMmDate(latestTiktokPost.created_at)}
+                      {formatShortNewsDate(latestTiktokPost.created_at)}
                     </p>
                   ) : null}
                 </div>
@@ -2268,7 +2349,7 @@ function Home() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="TikTok တွင်ကြည့်ရန်"
-                  className="flex shrink-0 items-center gap-1 rounded-full bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-white shadow-xs hover:opacity-95"
+                  className="flex shrink-0 items-center gap-1 rounded-full bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-white shadow-2xs hover:opacity-95"
                 >
                   <span>TikTok</span>
                   <ExternalLink className="size-3" />
@@ -2278,13 +2359,13 @@ function Home() {
           </section>
         ) : null}
 
-        {/* 16. MRTV-4 Live (TikTok Post အောက် — အထဲမှာ ရွှေ့ကြည့်လို့ရပြီး မြင်ကွင်းရှင်းအောင် ပြင်ထားသည်) */}
-        <section className="overflow-hidden rounded-2xl border border-indigo-200/90 bg-white shadow-sm">
-          <div className="p-3 space-y-2.5">
+        {/* MRTV-4 Live — TikTok Post အောက်ဆုံး */}
+        <section className="overflow-hidden rounded-3xl border border-indigo-200/90 bg-white shadow-sm">
+          <div className="space-y-2.5 p-3">
             {playingMrtv4 ? (
               <div className="space-y-2">
                 <div
-                  className={`relative w-full overflow-auto rounded-xl bg-black shadow-inner transition-all ${
+                  className={`relative w-full overflow-auto rounded-2xl bg-black shadow-inner transition-all ${
                     mrtv4Expanded ? "h-[520px] sm:h-[600px]" : "h-[340px] sm:h-[420px]"
                   }`}
                 >
@@ -2341,7 +2422,7 @@ function Home() {
               <button
                 type="button"
                 onClick={() => setPlayingMrtv4(true)}
-                className="group relative block aspect-video w-full overflow-hidden rounded-xl bg-gradient-to-br from-indigo-950 via-blue-900 to-slate-900 shadow-xs focus:outline-none"
+                className="group relative block aspect-video w-full overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-950 via-blue-900 to-slate-900 shadow-2xs focus:outline-none focus:ring-2 focus:ring-indigo-600"
               >
                 <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-white">
                   <div className="flex size-14 items-center justify-center rounded-full bg-indigo-600 text-white shadow-lg transition group-hover:scale-110">
@@ -2363,7 +2444,7 @@ function Home() {
 
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <h3 className="line-clamp-2 text-sm sm:text-base font-extrabold leading-snug text-slate-900">
+                <h3 className="line-clamp-2 text-sm font-extrabold leading-snug text-slate-900 sm:text-base">
                   MRTV-4 Live (24-Hour TV Channel)
                 </h3>
                 <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
@@ -2374,7 +2455,7 @@ function Home() {
                 href={MRTV4_LIVE_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex shrink-0 items-center gap-1 rounded-full bg-indigo-600 px-3 py-1.5 text-[11px] font-bold text-white shadow-xs hover:bg-indigo-700"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-indigo-600 px-3 py-1.5 text-[11px] font-bold text-white shadow-2xs hover:bg-indigo-700"
               >
                 <span>ကြည့်ရန်</span>
                 <ExternalLink className="size-3" />
@@ -2383,7 +2464,7 @@ function Home() {
           </div>
         </section>
 
-        {/* 17. STARLINK wifiကုတ် ဒေတာကျန်ကြည့်ရန် (MRTV-4 အောက်ဆုံး အရောင်အလှ — စာသားသက်သက်၊ လင့်ခ်ဖျောက်ထားသည်) */}
+        {/* STARLINK wifiကုတ် ဒေတာကျန်ကြည့်ရန် (MRTV-4 အောက်ဆုံး အရောင်အလှ — စာသားသက်သက်၊ လင့်ခ်စာသားမပြ) */}
         <section className="overflow-hidden rounded-3xl border border-cyan-300/80 bg-gradient-to-r from-fuchsia-600 via-indigo-600 to-cyan-500 p-[2px] shadow-lg shadow-indigo-900/20">
           <div className="rounded-[22px] bg-slate-950/95 p-4 text-white">
             <button
@@ -2401,45 +2482,39 @@ function Home() {
 
             {openStarlinkCard ? (
               <div className="mt-3.5 space-y-3 border-t border-white/15 pt-3.5 text-xs sm:text-sm leading-relaxed">
-                <div className="space-y-1 rounded-2xl border border-white/10 bg-white/5 p-3">
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => window.open("http://10.44.77.240:2060/", "_blank", "noopener,noreferrer")}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      window.open("http://10.44.77.240:2060/", "_blank", "noopener,noreferrer");
+                    }
+                  }}
+                  className="cursor-pointer rounded-2xl border border-white/10 bg-white/5 p-3 transition active:scale-[0.99] active:opacity-75"
+                >
                   <p className="font-extrabold text-amber-200">
                     Ruijie စက်များအတွက်
                   </p>
-                  <p
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => window.open("http://10.44.77.240:2060/", "_blank", "noopener,noreferrer")}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        window.open("http://10.44.77.240:2060/", "_blank", "noopener,noreferrer");
-                      }
-                    }}
-                    className="cursor-pointer select-text break-all font-bold text-cyan-300 transition active:opacity-70"
-                  >
-                    http://10.44.77.240:2060/
-                  </p>
                 </div>
 
-                <div className="space-y-1 rounded-2xl border border-white/10 bg-white/5 p-3">
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() =>
+                    window.open("https://router-network.com/ip/192-168-88-1", "_blank", "noopener,noreferrer")
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      window.open("https://router-network.com/ip/192-168-88-1", "_blank", "noopener,noreferrer");
+                    }
+                  }}
+                  className="cursor-pointer rounded-2xl border border-white/10 bg-white/5 p-3 transition active:scale-[0.99] active:opacity-75"
+                >
                   <p className="font-extrabold text-pink-200">
                     Mirko wifi စက်များအတွက်
-                  </p>
-                  <p
-                    role="button"
-                    tabIndex={0}
-                    onClick={() =>
-                      window.open("https://router-network.com/ip/192-168-88-1", "_blank", "noopener,noreferrer")
-                    }
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        window.open("https://router-network.com/ip/192-168-88-1", "_blank", "noopener,noreferrer");
-                      }
-                    }}
-                    className="cursor-pointer select-text break-all font-bold text-cyan-300 transition active:opacity-70"
-                  >
-                    https://router-network.com/ip/192-168-88-1
                   </p>
                 </div>
               </div>
@@ -2448,85 +2523,203 @@ function Home() {
         </section>
       </main>
 
-      {/* လမ်းညွှန် & ကြော်ငြာ အသေးစိတ် Popup Modal */}
-      {activeTravelModal ? (
+      <MarqueeBar items={bundle.marquees} position="bottom" />
+
+      {/* BREAKING NEWS Reader Dialog */}
+      <Dialog
+        open={Boolean(selectedNewsItem)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedNewsItem(null);
+        }}
+      >
+        <DialogContent className="w-[92vw] max-w-[92vw] sm:max-w-md max-h-[84dvh] overflow-y-auto overflow-x-hidden rounded-2xl p-4 box-border">
+          <DialogHeader className="min-w-0 pr-7 text-left">
+            <div className="mb-1 inline-flex w-fit items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-[11px] font-extrabold text-red-600">
+              <Flame className="size-3" /> BREAKING NEWS
+            </div>
+            <DialogTitle
+              className="break-words text-base font-extrabold leading-snug"
+              style={{ color: selectedNewsItem?.title_color || undefined }}
+            >
+              {selectedNewsItem?.title}
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              {selectedNewsItem?.created_at
+                ? new Date(selectedNewsItem.created_at).toLocaleString("my-MM")
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+
+          {selectedNewsItem ? (
+            <div className="min-w-0 space-y-3">
+              {selectedNewsItem.content ? (
+                <div className="min-w-0 rounded-xl border border-rose-100 bg-rose-50/30 p-3">
+                  <ClickablePostText text={selectedNewsItem.content} />
+                </div>
+              ) : null}
+
+              {selectedNewsItem.audio_url ? (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+                  <div className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                    <Volume2 className="size-3.5 text-red-600" /> အသံဖိုင် နားဆင်ရန်
+                  </div>
+                  <audio controls src={selectedNewsItem.audio_url} className="w-full" />
+                </div>
+              ) : null}
+
+              {selectedNewsItem.website_url ? (
+                <Button asChild variant="outline" size="sm" className="w-full">
+                  <a
+                    href={
+                      /^https?:\/\//i.test(selectedNewsItem.website_url)
+                        ? selectedNewsItem.website_url
+                        : `https://${selectedNewsItem.website_url}`
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <ExternalLink className="size-3.5" /> မူရင်းလင့်ခ် ဖွင့်ကြည့်ရန်
+                  </a>
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      {/* Travel Post Detail Dialog */}
+      <Dialog
+        open={Boolean(selectedTravelPost)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedTravelPost(null);
+        }}
+      >
+        <DialogContent className="w-[92vw] max-w-[92vw] sm:max-w-md max-h-[82dvh] overflow-y-auto overflow-x-hidden rounded-2xl p-4 box-border">
+          <DialogHeader className="min-w-0 pr-7 text-left">
+            <DialogTitle className="break-words text-base font-extrabold leading-snug">
+              {selectedTravelPost?.name}
+            </DialogTitle>
+            <DialogDescription className="break-words text-xs">
+              {selectedTravelPost
+                ? `${townOf(selectedTravelPost)}${
+                    selectedTravelPost.category && selectedTravelPost.category !== "-"
+                      ? ` · ${selectedTravelPost.category}`
+                      : ""
+                  }`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+
+          {selectedTravelPost ? (
+            <div className="min-w-0 space-y-3">
+              <div className="min-w-0 rounded-xl border border-border/70 bg-muted/30 p-3">
+                <ClickablePostText text={selectedTravelPost.description} />
+              </div>
+
+              {(selectedTravelPost.phone && selectedTravelPost.phone !== "00000") ||
+              selectedTravelPost.viber ||
+              selectedTravelPost.facebook_url ? (
+                <div className="flex flex-wrap gap-2">
+                  {selectedTravelPost.phone && selectedTravelPost.phone !== "00000" ? (
+                    <Button asChild variant="outline" size="sm">
+                      <a href={phoneLink(selectedTravelPost.phone)}>
+                        <Phone className="size-3.5" />
+                        {selectedTravelPost.phone}
+                      </a>
+                    </Button>
+                  ) : null}
+                  {selectedTravelPost.viber ? (
+                    <Button asChild variant="outline" size="sm">
+                      <a href={phoneLink(selectedTravelPost.viber, true)}>
+                        <MessageCircle className="size-3.5" />
+                        Viber
+                      </a>
+                    </Button>
+                  ) : null}
+                  {selectedTravelPost.facebook_url ? (
+                    <Button asChild variant="outline" size="sm">
+                      <a
+                        href={selectedTravelPost.facebook_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Facebook
+                      </a>
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
+
+              <Button
+                asChild
+                size="sm"
+                className="h-auto min-h-10 w-full whitespace-normal bg-emerald-600 px-3 py-2 text-center text-xs font-extrabold text-white hover:bg-emerald-700"
+              >
+                <Link to="/travel" onClick={() => setSelectedTravelPost(null)}>
+                  လမ်းညွှန် & ကြော်ငြာ စာမျက်နှာသို့ သွားရန်
+                </Link>
+              </Button>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      {/* Quick Service Search Modal */}
+      {searchOpen ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
-          onClick={() => setActiveTravelModal(null)}
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/45 p-4 pt-16 backdrop-blur-xs"
+          onClick={() => setSearchOpen(false)}
         >
           <div
-            className="flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-white shadow-2xl"
+            className="w-full max-w-md overflow-hidden rounded-3xl bg-white p-4 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between gap-2 border-b border-emerald-100 bg-emerald-50/80 px-4 py-3">
-              <div className="flex items-center gap-1.5">
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-extrabold text-white">
-                  <MapPin className="size-3" />
-                  <span>{activeTravelModal.town}</span>
-                </span>
-                <span className="text-xs font-bold text-emerald-800">
-                  · {activeTravelModal.category}
-                </span>
-              </div>
+            <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2">
+              <Search className="size-4 text-sky-700" />
+              <input
+                type="text"
+                autoFocus
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="ဝန်ဆောင်မှု အမည် ရှာဖွေပါ..."
+                className="w-full bg-transparent text-sm font-semibold outline-none"
+              />
               <button
                 type="button"
-                onClick={() => setActiveTravelModal(null)}
-                aria-label="ပိတ်ရန်"
-                className="flex size-8 items-center justify-center rounded-full bg-white text-slate-600 shadow-xs hover:bg-slate-100"
+                onClick={() => {
+                  setSearchOpen(false);
+                  setSearchQuery("");
+                }}
               >
-                <X className="size-4" />
+                <X className="size-4 text-slate-500" />
               </button>
             </div>
 
-            <div className="flex-1 space-y-3 overflow-y-auto p-5">
-              {activeTravelModal.image_url ? (
-                <img
-                  src={activeTravelModal.image_url}
-                  alt={activeTravelModal.title}
-                  className="max-h-60 w-full rounded-2xl object-cover border border-slate-100"
-                />
-              ) : null}
-
-              <h3 className="text-base font-extrabold leading-snug text-slate-900">
-                {activeTravelModal.title}
-              </h3>
-
-              {activeTravelModal.content ? (
-                <div className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800">
-                  {renderTextWithLinks(activeTravelModal.content)}
-                </div>
-              ) : null}
-
-              {activeTravelModal.phones.length > 0 ? (
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {activeTravelModal.phones.map((ph) => (
-                    <a
-                      key={ph}
-                      href={`tel:${ph.replace(/\s+/g, "")}`}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-blue-50 px-3.5 py-2 text-xs font-extrabold text-[#0d6efd] hover:bg-blue-100 transition"
-                    >
-                      <Phone className="size-3.5" />
-                      <span>ဖုန်းခေါ်ရန် ({ph})</span>
-                    </a>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-
-            <div className="border-t border-slate-100 p-4">
-              <Link
-                to="/travel"
-                onClick={() => setActiveTravelModal(null)}
-                className="flex w-full items-center justify-center rounded-2xl bg-emerald-600 px-4 py-3 text-center text-sm font-extrabold leading-snug text-white shadow-md hover:bg-emerald-700 transition"
-              >
-                လမ်းညွှန် & ကြော်ငြာ စာမျက်နှာသို့ သွားရန်
-              </Link>
+            <div className="mt-3 max-h-72 space-y-1 overflow-y-auto">
+              {searchableItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => {
+                      setSearchOpen(false);
+                      setSearchQuery("");
+                      void navigate({ to: item.to });
+                    }}
+                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-bold text-slate-800 hover:bg-sky-50"
+                  >
+                    <span className="flex size-8 items-center justify-center rounded-full bg-sky-100 text-blue-600">
+                      <Icon className="size-4" />
+                    </span>
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
       ) : null}
-
-      <MarqueeBar items={bundle.marquees} position="bottom" />
     </div>
   );
 }
