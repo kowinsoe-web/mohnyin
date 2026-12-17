@@ -1271,13 +1271,7 @@ function Home() {
 
         {/* 4. Audio Section & Padamyar FM Live */}
         <section id="audio" className="space-y-2.5">
-          <div className="flex items-center justify-between gap-2 px-1">
-            <div className="flex items-center gap-2">
-              <span className="h-5 w-1.5 rounded-full bg-sky-700" />
-              <h2 className="text-base font-extrabold text-sky-950">
-                အသံဖိုင်များနားစဉ်ရန်ထိပါ
-              </h2>
-            </div>
+          <div className="flex items-center justify-end gap-2 px-1">
             <a
               href={PADAMYAR_FM_LIVE_URL}
               target="_blank"
