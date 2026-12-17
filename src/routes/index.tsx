@@ -1089,8 +1089,6 @@ function Home() {
 
   return (
     <div className="min-h-screen bg-[#e8f1fb] pb-12">
-      {hydrated ? <Splash slides={bundle.splash} /> : null}
-
       {/* Top Greeting Bar */}
       <header className="sticky top-0 z-30 border-b border-sky-100 bg-white/95 px-3.5 py-2.5 backdrop-blur">
         <div className="mx-auto flex max-w-2xl items-center gap-2">
