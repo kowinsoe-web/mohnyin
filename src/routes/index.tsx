@@ -723,6 +723,14 @@ function Home() {
     [newsPreview]
   );
 
+  const starlinkItems = useMemo(
+    () =>
+      newsPreview
+        .filter((item) => item.title_color === "starlink" && item.is_visible !== false)
+        .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
+    [newsPreview]
+  );
+
   const bbcYouTubeId = useMemo(
     () => (latestBbcVideo ? extractYouTubeId(latestBbcVideo.website_url) : ""),
     [latestBbcVideo]
@@ -795,7 +803,8 @@ function Home() {
           item.title_color !== "vom" &&
           item.title_color !== "tbh" &&
           item.title_color !== "tiktok" &&
-          item.title_color !== "weather"
+          item.title_color !== "weather" &&
+          item.title_color !== "starlink"
       ),
     [newsPreview]
   );
@@ -2464,63 +2473,55 @@ function Home() {
           </div>
         </section>
 
-        {/* STARLINK wifiကုတ် ဒေတာကျန်ကြည့်ရန် (MRTV-4 အောက်ဆုံး အရောင်အလှ — စာသားသက်သက်၊ လင့်ခ်စာသားမပြ) */}
-        <section className="overflow-hidden rounded-3xl border border-cyan-300/80 bg-gradient-to-r from-fuchsia-600 via-indigo-600 to-cyan-500 p-[2px] shadow-lg shadow-indigo-900/20">
-          <div className="rounded-[22px] bg-slate-950/95 p-4 text-white">
-            <button
-              type="button"
-              onClick={() => setOpenStarlinkCard((v) => !v)}
-              className="flex w-full items-center justify-between gap-3 text-left transition active:scale-[0.99]"
-            >
-              <span className="bg-gradient-to-r from-amber-200 via-pink-300 to-cyan-200 bg-clip-text text-sm sm:text-base font-extrabold leading-snug text-transparent">
-                STARLINK wifiကုတ်ဒေတာကျန်ကြည့်ရန်
-              </span>
-              <span className="shrink-0 rounded-full bg-gradient-to-r from-amber-400 via-pink-500 to-cyan-400 px-3 py-1 text-[11px] font-extrabold text-slate-950 shadow-xs">
-                {openStarlinkCard ? "ပိတ်ရန်" : "ဖွင့်ကြည့်ရန်"}
-              </span>
-            </button>
+        {/* STARLINK wifiကုတ် ဒေတာကျန်ကြည့်ရန် (MRTV-4 အောက်ဆုံး အရောင်အလှ — Supabase 'starlink' Auto ဆွဲဖတ်၊ စာသားသက်သက်၊ လင့်ခ်စာသားမပြ) */}
+        {starlinkItems.length > 0 ? (
+          <section className="overflow-hidden rounded-3xl border border-cyan-300/80 bg-gradient-to-r from-fuchsia-600 via-indigo-600 to-cyan-500 p-[2px] shadow-lg shadow-indigo-900/20">
+            <div className="rounded-[22px] bg-slate-950/95 p-4 text-white">
+              <button
+                type="button"
+                onClick={() => setOpenStarlinkCard((v) => !v)}
+                className="flex w-full items-center justify-between gap-3 text-left transition active:scale-[0.99]"
+              >
+                <span className="bg-gradient-to-r from-amber-200 via-pink-300 to-cyan-200 bg-clip-text text-sm sm:text-base font-extrabold leading-snug text-transparent">
+                  STARLINK wifiကုတ်ဒေတာကျန်ကြည့်ရန်
+                </span>
+                <span className="shrink-0 rounded-full bg-gradient-to-r from-amber-400 via-pink-500 to-cyan-400 px-3 py-1 text-[11px] font-extrabold text-slate-950 shadow-xs">
+                  {openStarlinkCard ? "ပိတ်ရန်" : "ဖွင့်ကြည့်ရန်"}
+                </span>
+              </button>
 
-            {openStarlinkCard ? (
-              <div className="mt-3.5 space-y-3 border-t border-white/15 pt-3.5 text-xs sm:text-sm leading-relaxed">
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => window.open("http://10.44.77.240:2060/", "_blank", "noopener,noreferrer")}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      window.open("http://10.44.77.240:2060/", "_blank", "noopener,noreferrer");
-                    }
-                  }}
-                  className="cursor-pointer rounded-2xl border border-white/10 bg-white/5 p-3 transition active:scale-[0.99] active:opacity-75"
-                >
-                  <p className="font-extrabold text-amber-200">
-                    Ruijie စက်များအတွက်
-                  </p>
+              {openStarlinkCard ? (
+                <div className="mt-3.5 space-y-3 border-t border-white/15 pt-3.5 text-xs sm:text-sm leading-relaxed">
+                  {starlinkItems.map((row, idx) => {
+                    const targetUrl = normalizeExternalUrl(row.website_url);
+                    const titleColorClass = idx % 2 === 0 ? "text-amber-200" : "text-pink-200";
+                    return (
+                      <div
+                        key={row.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => {
+                          if (targetUrl) window.open(targetUrl, "_blank", "noopener,noreferrer");
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            if (targetUrl) window.open(targetUrl, "_blank", "noopener,noreferrer");
+                          }
+                        }}
+                        className="cursor-pointer rounded-2xl border border-white/10 bg-white/5 p-3 transition active:scale-[0.99] active:opacity-75"
+                      >
+                        <p className={`font-extrabold ${titleColorClass}`}>
+                          {row.title}
+                        </p>
+                      </div>
+                    );
+                  })}
                 </div>
-
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onClick={() =>
-                    window.open("https://router-network.com/ip/192-168-88-1", "_blank", "noopener,noreferrer")
-                  }
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      window.open("https://router-network.com/ip/192-168-88-1", "_blank", "noopener,noreferrer");
-                    }
-                  }}
-                  className="cursor-pointer rounded-2xl border border-white/10 bg-white/5 p-3 transition active:scale-[0.99] active:opacity-75"
-                >
-                  <p className="font-extrabold text-pink-200">
-                    Mirko wifi စက်များအတွက်
-                  </p>
-                </div>
-              </div>
-            ) : null}
-          </div>
-        </section>
+              ) : null}
+            </div>
+          </section>
+        ) : null}
       </main>
 
       <MarqueeBar items={bundle.marquees} position="bottom" />
