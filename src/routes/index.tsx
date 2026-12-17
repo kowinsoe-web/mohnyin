@@ -731,6 +731,17 @@ function Home() {
     [newsPreview]
   );
 
+  const mrtvStarlinkMarqueeItems = useMemo(
+    () =>
+      newsPreview
+        .filter(
+          (item) =>
+            item.title_color === "mrtv_starlink_marquee" && item.is_visible !== false
+        )
+        .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
+    [newsPreview]
+  );
+
   const bbcYouTubeId = useMemo(
     () => (latestBbcVideo ? extractYouTubeId(latestBbcVideo.website_url) : ""),
     [latestBbcVideo]
@@ -804,7 +815,8 @@ function Home() {
           item.title_color !== "tbh" &&
           item.title_color !== "tiktok" &&
           item.title_color !== "weather" &&
-          item.title_color !== "starlink"
+          item.title_color !== "starlink" &&
+          item.title_color !== "mrtv_starlink_marquee"
       ),
     [newsPreview]
   );
@@ -2473,7 +2485,51 @@ function Home() {
           </div>
         </section>
 
-        {/* STARLINK wifiကုတ် ဒေတာကျန်ကြည့်ရန် (MRTV-4 အောက်ဆုံး အရောင်အလှ — Supabase 'starlink' Auto ဆွဲဖတ်၊ စာသားသက်သက်၊ လင့်ခ်စာသားမပြ) */}
+        {/* MRTV-4 နဲ့ STARLINK ကြား ဘေးတိုက်ရွေ့စာတန်း (SQL 'mrtv_starlink_marquee' မှ Auto ဆွဲဖတ်) */}
+        {mrtvStarlinkMarqueeItems.length > 0 ? (
+          <section className="overflow-hidden rounded-2xl border border-indigo-200/90 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 py-2.5 text-white shadow-sm">
+            <style>{`
+              @keyframes mrtvStarlinkScroll {
+                0% { transform: translateX(0%); }
+                100% { transform: translateX(-50%); }
+              }
+              .animate-mrtv-starlink-marquee {
+                display: flex;
+                width: max-content;
+                animation: mrtvStarlinkScroll 24s linear infinite;
+              }
+              .animate-mrtv-starlink-marquee:hover,
+              .animate-mrtv-starlink-marquee:active {
+                animation-play-state: paused;
+              }
+            `}</style>
+            <div className="animate-mrtv-starlink-marquee items-center gap-6 px-3">
+              {[...mrtvStarlinkMarqueeItems, ...mrtvStarlinkMarqueeItems].map((mItem, idx) => {
+                const targetUrl = normalizeExternalUrl(mItem.website_url);
+                return targetUrl ? (
+                  <a
+                    key={`${mItem.id}-${idx}`}
+                    href={targetUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs sm:text-sm font-extrabold text-cyan-200 underline decoration-cyan-400/70 underline-offset-4 transition active:opacity-75"
+                  >
+                    <span>{mItem.title}</span>
+                  </a>
+                ) : (
+                  <span
+                    key={`${mItem.id}-${idx}`}
+                    className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs sm:text-sm font-extrabold text-amber-200"
+                  >
+                    {mItem.title}
+                  </span>
+                );
+              })}
+            </div>
+          </section>
+        ) : null}
+
+        {/* STARLINK wifiကုတ် ဒေတာကျန်ကြည့်ရန် (MRTV-4 အောက်ဆုံး အရောင်အလှ — SQL 'starlink' Auto ဆွဲဖတ်၊ စာသားသက်သက်၊ လင့်ခ်စာသားမပြ) */}
         {starlinkItems.length > 0 ? (
           <section className="overflow-hidden rounded-3xl border border-cyan-300/80 bg-gradient-to-r from-fuchsia-600 via-indigo-600 to-cyan-500 p-[2px] shadow-lg shadow-indigo-900/20">
             <div className="rounded-[22px] bg-slate-950/95 p-4 text-white">
