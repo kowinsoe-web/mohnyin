@@ -2478,46 +2478,59 @@ function Home() {
           </div>
         </section>
 
-        {/* MRTV-4 နဲ့ STARLINK ကြား ဘေးတိုက်ရွေ့စာတန်း (SQL 'mrtv_starlink_marquee' မှ Auto ဆွဲဖတ်) */}
+        {/* MRTV-4 နဲ့ STARLINK ကြား အမြဲဘေးတိုက်ရွေ့စာတန်း (Admin Dashboard မှ စီမံသည်) */}
         {mrtvStarlinkMarqueeItems.length > 0 ? (
           <section className="overflow-hidden rounded-2xl border border-indigo-200/90 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 py-2.5 text-white shadow-sm">
             <style>{`
-              @keyframes mrtvStarlinkScroll {
-                0% { transform: translateX(0%); }
-                100% { transform: translateX(-50%); }
+              @keyframes mrtvStarlinkContinuousScroll {
+                0% { transform: translate3d(0, 0, 0); }
+                100% { transform: translate3d(-50%, 0, 0); }
               }
-              .animate-mrtv-starlink-marquee {
+              .animate-mrtv-starlink-continuous {
                 display: flex;
+                flex-wrap: nowrap;
                 width: max-content;
-                animation: mrtvStarlinkScroll 24s linear infinite;
-              }
-              .animate-mrtv-starlink-marquee:hover,
-              .animate-mrtv-starlink-marquee:active {
-                animation-play-state: paused;
+                will-change: transform;
+                animation: mrtvStarlinkContinuousScroll 16s linear infinite;
               }
             `}</style>
-            <div className="animate-mrtv-starlink-marquee items-center gap-6 px-3">
-              {[...mrtvStarlinkMarqueeItems, ...mrtvStarlinkMarqueeItems].map((mItem, idx) => {
-                const targetUrl = normalizeExternalUrl(mItem.website_url);
-                return targetUrl ? (
-                  <a
-                    key={`${mItem.id}-${idx}`}
-                    href={targetUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs sm:text-sm font-extrabold text-cyan-200 underline decoration-cyan-400/70 underline-offset-4 transition active:opacity-75"
-                  >
-                    <span>{mItem.title}</span>
-                  </a>
-                ) : (
-                  <span
-                    key={`${mItem.id}-${idx}`}
-                    className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs sm:text-sm font-extrabold text-amber-200"
-                  >
-                    {mItem.title}
-                  </span>
-                );
-              })}
+            <div className="animate-mrtv-starlink-continuous items-center">
+              {Array.from({ length: 4 }).map((_, repeatIdx) => (
+                <div key={`loop-${repeatIdx}`} className="flex shrink-0 items-center gap-6 pr-6">
+                  {mrtvStarlinkMarqueeItems.map((mItem) => {
+                    const targetUrl = normalizeExternalUrl(mItem.website_url);
+                    const colorMap: Record<string, string> = {
+                      cyan: "text-cyan-300 decoration-cyan-400/70",
+                      amber: "text-amber-300 decoration-amber-400/70",
+                      pink: "text-pink-300 decoration-pink-400/70",
+                      emerald: "text-emerald-300 decoration-emerald-400/70",
+                      white: "text-white decoration-white/70",
+                    };
+                    const colorClass =
+                      colorMap[mItem.content?.trim() || ""] ??
+                      "text-cyan-300 decoration-cyan-400/70";
+
+                    return targetUrl ? (
+                      <a
+                        key={`${repeatIdx}-${mItem.id}`}
+                        href={targetUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`inline-flex shrink-0 items-center whitespace-nowrap text-xs sm:text-sm font-extrabold underline underline-offset-4 ${colorClass}`}
+                      >
+                        <span>{mItem.title}</span>
+                      </a>
+                    ) : (
+                      <span
+                        key={`${repeatIdx}-${mItem.id}`}
+                        className={`inline-flex shrink-0 items-center whitespace-nowrap text-xs sm:text-sm font-extrabold ${colorClass}`}
+                      >
+                        {mItem.title}
+                      </span>
+                    );
+                  })}
+                </div>
+              ))}
             </div>
           </section>
         ) : null}
