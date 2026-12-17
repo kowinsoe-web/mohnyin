@@ -722,6 +722,17 @@ function Home() {
     [newsPreview]
   );
 
+  const fareSearchMarqueeItems = useMemo(
+    () =>
+      newsPreview
+        .filter(
+          (item) =>
+            item.title_color === "fare_search_marquee" && item.is_visible !== false
+        )
+        .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
+    [newsPreview]
+  );
+
   const starlinkItems = useMemo(
     () =>
       newsPreview
@@ -815,7 +826,8 @@ function Home() {
           item.title_color !== "tiktok" &&
           item.title_color !== "weather" &&
           item.title_color !== "starlink" &&
-          item.title_color !== "mrtv_starlink_marquee"
+          item.title_color !== "mrtv_starlink_marquee" &&
+          item.title_color !== "fare_search_marquee"
       ),
     [newsPreview]
   );
@@ -1256,7 +1268,92 @@ function Home() {
           </div>
         </section>
 
-        {/* 3. Train Schedule, Guide & Ads, Train Circles & Live Board */}
+        {/* 3. ခရီးစဉ်-လက်မှတ်ခ ရှာဖွေရန် အပေါ် ရောင်စုံ ၂ ထပ် ဘေးတိုက်ရွေ့စာတန်း */}
+        {fareSearchMarqueeItems.length > 0 ? (
+          <section className="overflow-hidden rounded-2xl border border-sky-200/90 bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 py-2 text-white shadow-sm">
+            <style>{`
+              @keyframes fareSearchMarqueeScroll {
+                0% { transform: translate3d(0, 0, 0); }
+                100% { transform: translate3d(-50%, 0, 0); }
+              }
+              .animate-fare-search-marquee {
+                display: flex;
+                flex-wrap: nowrap;
+                width: max-content;
+                will-change: transform;
+                animation: fareSearchMarqueeScroll 18s linear infinite;
+              }
+            `}</style>
+            <div className="animate-fare-search-marquee items-center">
+              {Array.from({ length: 4 }).map((_, repeatIdx) => (
+                <div key={`fare-loop-${repeatIdx}`} className="flex shrink-0 items-center gap-5 pr-5">
+                  {fareSearchMarqueeItems.map((mItem, idx) => {
+                    let colorKey = "cyan";
+                    let linkUrl = mItem.website_url?.trim() ?? "";
+                    try {
+                      const parsed = JSON.parse(mItem.content || "{}") as {
+                        color?: string;
+                        fb?: string;
+                        yt?: string;
+                        tt?: string;
+                        web?: string;
+                      };
+                      if (parsed.color) colorKey = parsed.color;
+                      linkUrl =
+                        parsed.fb?.trim() ||
+                        parsed.yt?.trim() ||
+                        parsed.tt?.trim() ||
+                        parsed.web?.trim() ||
+                        linkUrl;
+                    } catch {
+                      if (mItem.content?.trim()) colorKey = mItem.content.trim();
+                    }
+
+                    const targetUrl = normalizeExternalUrl(linkUrl);
+                    const palette = [
+                      "text-cyan-300 decoration-cyan-400/70",
+                      "text-amber-300 decoration-amber-400/70",
+                      "text-pink-300 decoration-pink-400/70",
+                      "text-emerald-300 decoration-emerald-400/70",
+                      "text-violet-300 decoration-violet-400/70",
+                    ];
+                    const colorMap: Record<string, string> = {
+                      cyan: "text-cyan-300 decoration-cyan-400/70",
+                      amber: "text-amber-300 decoration-amber-400/70",
+                      pink: "text-pink-300 decoration-pink-400/70",
+                      emerald: "text-emerald-300 decoration-emerald-400/70",
+                      violet: "text-violet-300 decoration-violet-400/70",
+                      white: "text-white decoration-white/70",
+                    };
+                    const colorClass =
+                      colorMap[colorKey] ?? palette[idx % palette.length];
+
+                    return targetUrl ? (
+                      <a
+                        key={`${repeatIdx}-${mItem.id}`}
+                        href={targetUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`inline-block max-w-[240px] shrink-0 line-clamp-2 break-words text-xs font-extrabold leading-snug underline underline-offset-4 ${colorClass}`}
+                      >
+                        {mItem.title}
+                      </a>
+                    ) : (
+                      <span
+                        key={`${repeatIdx}-${mItem.id}`}
+                        className={`inline-block max-w-[240px] shrink-0 line-clamp-2 break-words text-xs font-extrabold leading-snug ${colorClass}`}
+                      >
+                        {mItem.title}
+                      </span>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        {/* Train Schedule, Guide & Ads, Train Circles & Live Board */}
         {inlineSections
           .filter((s) => s.key === "schedule")
           .map((section) => (
