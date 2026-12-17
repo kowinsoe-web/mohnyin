@@ -1275,8 +1275,7 @@ function Home() {
             <div className="flex items-center gap-2">
               <span className="h-5 w-1.5 rounded-full bg-sky-700" />
               <h2 className="text-base font-extrabold text-sky-950">
-                {inlineSections.find((s) => s.key === "audio")?.label ??
-                  "အသံလွှင့် ကြေညာချက်များ & Radio Live"}
+                အသံဖိုင်များနားစဉ်ရန်ထိပါ
               </h2>
             </div>
             <a
