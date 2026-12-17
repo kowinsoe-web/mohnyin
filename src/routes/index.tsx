@@ -70,7 +70,6 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Splash } from "@/components/app/Splash";
 import { MarqueeBar } from "@/components/app/MarqueeBar";
 import { ScheduleSection } from "@/components/app/ScheduleSection";
 import { LiveBoard } from "@/components/app/LiveBoard";
@@ -1393,17 +1392,17 @@ function Home() {
             </section>
           ))}
 
-        {/* 7. ဗားရှင်းအသစ် ရယူရန် Blue Banner */}
+        {/* 7. Mobile App Download Banner */}
         <Link
           to="/app-update"
           className="flex items-center justify-between gap-3 rounded-3xl bg-gradient-to-r from-[#0284c7] via-[#1d63dc] to-[#2563eb] px-4 py-3.5 text-white shadow-md transition active:scale-[0.98] hover:opacity-95"
         >
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/20">
               <Download className="size-5" />
             </div>
-            <p className="text-base font-black tracking-wide">
-              ဗားရှင်းအသစ် ရယူရန်
+            <p className="text-sm sm:text-base font-extrabold leading-relaxed tracking-wide break-words">
+              ဖုန်းနဲ့အလွယ်လင့်တကူ Office ကြည့်နိုင်ရန်Mobile APPရယူပါ
             </p>
           </div>
           <ChevronRight className="size-5 shrink-0 text-white/90" />
