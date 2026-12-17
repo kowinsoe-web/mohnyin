@@ -47,8 +47,18 @@ jobs:
           import os
           import urllib.request
 
-          url = os.environ["SUPABASE_URL"].rstrip("/")
-          key = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
+          url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+          key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+
+          if not url.startswith("http"):
+              raise SystemExit(
+                  "Error: SUPABASE_URL secret is empty or invalid. Set it in GitHub Repository Secrets (e.g. https://xxxx.supabase.co)."
+              )
+          if not key:
+              raise SystemExit(
+                  "Error: SUPABASE_SERVICE_ROLE_KEY secret is empty. Set it in GitHub Repository Secrets."
+              )
+
           items = json.loads(os.environ["MARQUEE_ITEMS_JSON"])
 
           headers = {
