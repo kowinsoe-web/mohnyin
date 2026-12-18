@@ -562,6 +562,7 @@ function Home() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [openFbPageId, setOpenFbPageId] = useState<string | null>(null);
+  const [fbEmbedFailedIds, setFbEmbedFailedIds] = useState<Record<string, boolean>>({});
   const [weatherVideo, setWeatherVideo] = useState<WeatherVideoItem>(
     () => readCache<WeatherVideoItem>(WEATHER_CACHE_KEY) ?? DEFAULT_WEATHER_VIDEO
   );
@@ -1549,6 +1550,7 @@ function Home() {
           const isElectric = meta.theme === "electric";
           const isPost = meta.kind === "post";
           const isOpen = openFbPageId === page.id;
+          const embedFailed = Boolean(fbEmbedFailedIds[page.id]);
 
           return (
             <div
@@ -1577,7 +1579,10 @@ function Home() {
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setOpenFbPageId((cur) => (cur === page.id ? null : page.id))}
+                  onClick={() => {
+                    setFbEmbedFailedIds((prev) => ({ ...prev, [page.id]: false }));
+                    setOpenFbPageId((cur) => (cur === page.id ? null : page.id));
+                  }}
                   className={
                     isElectric
                       ? "rounded-full border border-amber-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition active:scale-95 hover:bg-amber-50/50"
@@ -1605,14 +1610,35 @@ function Home() {
                       : "mt-3 overflow-hidden rounded-2xl border border-slate-200 bg-white"
                   }
                 >
-                  <iframe
-                    title={page.title}
-                    src={isPost ? fbPostEmbedSrc(pageUrl) : fbPageEmbedSrc(pageUrl)}
-                    className={isPost ? "h-[520px] w-full border-0" : "h-[430px] w-full border-0"}
-                    scrolling={isPost ? "yes" : "no"}
-                    allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
-                    loading="lazy"
-                  />
+                  {embedFailed ? (
+                    <div className="flex flex-col items-center justify-center gap-3 p-6 text-center">
+                      <p className="text-xs font-bold text-slate-600">
+                        GitHub Pages တွင် Facebook embed ကို ပိတ်ထားပါသည်။
+                      </p>
+                      <a
+                        href={pageUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#1877f2] px-4 py-2 text-xs font-extrabold text-white shadow-sm"
+                      >
+                        <span>Facebook တွင် တိုက်ရိုက်ကြည့်ရန်</span>
+                        <ExternalLink className="size-3.5" />
+                      </a>
+                    </div>
+                  ) : (
+                    <iframe
+                      title={page.title}
+                      src={isPost ? fbPostEmbedSrc(pageUrl) : fbPageEmbedSrc(pageUrl)}
+                      referrerPolicy="strict-origin-when-cross-origin"
+                      onError={() =>
+                        setFbEmbedFailedIds((prev) => ({ ...prev, [page.id]: true }))
+                      }
+                      className={isPost ? "h-[520px] w-full border-0" : "h-[430px] w-full border-0"}
+                      scrolling={isPost ? "yes" : "no"}
+                      allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+                      loading="lazy"
+                    />
+                  )}
                 </div>
               ) : null}
             </div>
