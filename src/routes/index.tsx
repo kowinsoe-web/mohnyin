@@ -70,6 +70,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Splash } from "@/components/app/Splash";
 import { MarqueeBar } from "@/components/app/MarqueeBar";
 import { ScheduleSection } from "@/components/app/ScheduleSection";
 import { LiveBoard } from "@/components/app/LiveBoard";
@@ -232,7 +233,6 @@ const HOME_NEWS_CACHE_KEY = "home-breaking-news-preview-v2";
 type SectionCounts = Record<string, number>;
 
 const FB_DISTRICT_GUIDE_URL = "https://www.facebook.com/DistrictGuideApp";
-const FB_ELECTRICITY_URL = "https://www.facebook.com/profile.php?id=61578909734862";
 const PADAMYAR_FM_LIVE_URL = "https://padamyarfm.com.mm/";
 const MRTV4_LIVE_URL = "https://www.pyoneplay.com/livetv/01gt74kf63194hkch7pbsp46he";
 
@@ -532,8 +532,7 @@ function Home() {
   );
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [openFbGuide, setOpenFbGuide] = useState(false);
-  const [openFbElectric, setOpenFbElectric] = useState(false);
+  const [openFbPageId, setOpenFbPageId] = useState<string | null>(null);
   const [weatherVideo, setWeatherVideo] = useState<WeatherVideoItem>(
     () => readCache<WeatherVideoItem>(WEATHER_CACHE_KEY) ?? DEFAULT_WEATHER_VIDEO
   );
@@ -722,6 +721,14 @@ function Home() {
     [newsPreview]
   );
 
+  const fbPageItems = useMemo(
+    () =>
+      newsPreview
+        .filter((item) => item.title_color === "fb_page" && item.is_visible !== false)
+        .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
+    [newsPreview]
+  );
+
   const fareSearchMarqueeItems = useMemo(
     () =>
       newsPreview
@@ -827,7 +834,8 @@ function Home() {
           item.title_color !== "weather" &&
           item.title_color !== "starlink" &&
           item.title_color !== "mrtv_starlink_marquee" &&
-          item.title_color !== "fare_search_marquee"
+          item.title_color !== "fare_search_marquee" &&
+          item.title_color !== "fb_page"
       ),
     [newsPreview]
   );
@@ -1100,6 +1108,8 @@ function Home() {
 
   return (
     <div className="min-h-screen bg-[#e8f1fb] pb-12">
+      {hydrated ? <Splash slides={bundle.splash} /> : null}
+
       {/* Top Greeting Bar */}
       <header className="sticky top-0 z-30 border-b border-sky-100 bg-white/95 px-3.5 py-2.5 backdrop-blur">
         <div className="mx-auto flex max-w-2xl items-center gap-2">
@@ -1505,93 +1515,80 @@ function Home() {
           <ChevronRight className="size-5 shrink-0 text-white/90" />
         </Link>
 
-        {/* 8. Facebook Page Card 1: မိုးညှင်းခရိုင်လမ်းညွှန် Guide App */}
-        <div className="rounded-3xl border border-purple-200/70 bg-gradient-to-r from-sky-50/90 via-white to-purple-50/90 p-4 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#1877f2] text-lg font-black text-white shadow-sm">
-              f
-            </div>
-            <h3 className="text-sm font-extrabold leading-snug text-slate-900">
-              မိုးညှင်းခရိုင်လမ်းညွှန် Guide App
-            </h3>
-          </div>
+        {/* 8 & 9. Dynamic Facebook Page Cards (Admin Dashboard မှ အဖွင့်အပိတ် / အသစ်ထည့် / ပြင် / ဖျက် လုပ်နိုင်သည်) */}
+        {fbPageItems.map((page, idx) => {
+          const pageUrl = normalizeExternalUrl(page.website_url) || FB_DISTRICT_GUIDE_URL;
+          const isElectric = page.content === "electric" || idx % 2 === 1;
+          const isOpen = openFbPageId === page.id;
 
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setOpenFbGuide((v) => !v)}
-              className="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition active:scale-95 hover:bg-slate-50"
+          return (
+            <div
+              key={page.id}
+              className={
+                isElectric
+                  ? "rounded-3xl border border-amber-200/80 bg-amber-50/80 p-4 shadow-sm"
+                  : "rounded-3xl border border-purple-200/70 bg-gradient-to-r from-sky-50/90 via-white to-purple-50/90 p-4 shadow-sm"
+              }
             >
-              {openFbGuide ? "ပိတ်ရန်" : "ဒီမှာဖွင့်ကြည့်ရန်"}
-            </button>
-            <a
-              href={FB_DISTRICT_GUIDE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#1877f2] px-4 py-1.5 text-xs font-extrabold text-white shadow-sm transition active:scale-95"
-            >
-              <span>ကြည့်ရန်</span>
-              <ExternalLink className="size-3.5" />
-            </a>
-          </div>
+              <div className="flex items-center gap-3">
+                <div
+                  className={
+                    isElectric
+                      ? "flex size-10 shrink-0 items-center justify-center rounded-full bg-amber-500 text-white shadow-sm"
+                      : "flex size-10 shrink-0 items-center justify-center rounded-full bg-[#1877f2] text-lg font-black text-white shadow-sm"
+                  }
+                >
+                  {isElectric ? <Zap className="size-5 fill-white" /> : "f"}
+                </div>
+                <h3 className="text-sm font-extrabold leading-snug text-slate-900">
+                  {page.title}
+                </h3>
+              </div>
 
-          {openFbGuide ? (
-            <div className="mt-3 overflow-hidden rounded-2xl border border-slate-200 bg-white">
-              <iframe
-                title="မိုးညှင်းခရိုင်လမ်းညွှန် Guide App"
-                src={fbPageEmbedSrc(FB_DISTRICT_GUIDE_URL)}
-                className="h-[430px] w-full border-0"
-                scrolling="no"
-                allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
-                loading="lazy"
-              />
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setOpenFbPageId((cur) => (cur === page.id ? null : page.id))}
+                  className={
+                    isElectric
+                      ? "rounded-full border border-amber-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition active:scale-95 hover:bg-amber-50/50"
+                      : "rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition active:scale-95 hover:bg-slate-50"
+                  }
+                >
+                  {isOpen ? "ပိတ်ရန်" : "ဒီမှာဖွင့်ကြည့်ရန်"}
+                </button>
+                <a
+                  href={pageUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#1877f2] px-4 py-1.5 text-xs font-extrabold text-white shadow-sm transition active:scale-95"
+                >
+                  <span>ကြည့်ရန်</span>
+                  <ExternalLink className="size-3.5" />
+                </a>
+              </div>
+
+              {isOpen ? (
+                <div
+                  className={
+                    isElectric
+                      ? "mt-3 overflow-hidden rounded-2xl border border-amber-200 bg-white"
+                      : "mt-3 overflow-hidden rounded-2xl border border-slate-200 bg-white"
+                  }
+                >
+                  <iframe
+                    title={page.title}
+                    src={fbPageEmbedSrc(pageUrl)}
+                    className="h-[430px] w-full border-0"
+                    scrolling="no"
+                    allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+                    loading="lazy"
+                  />
+                </div>
+              ) : null}
             </div>
-          ) : null}
-        </div>
-
-        {/* 9. Facebook Page Card 2: လျှပ်စစ်မီးသတင်း */}
-        <div className="rounded-3xl border border-amber-200/80 bg-amber-50/80 p-4 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-amber-500 text-white shadow-sm">
-              <Zap className="size-5 fill-white" />
-            </div>
-            <h3 className="text-sm font-extrabold leading-snug text-slate-900">
-              လျှပ်စစ်မီးသတင်း
-            </h3>
-          </div>
-
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setOpenFbElectric((v) => !v)}
-              className="rounded-full border border-amber-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition active:scale-95 hover:bg-amber-50/50"
-            >
-              {openFbElectric ? "ပိတ်ရန်" : "ဒီမှာဖွင့်ကြည့်ရန်"}
-            </button>
-            <a
-              href={FB_ELECTRICITY_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#1877f2] px-4 py-1.5 text-xs font-extrabold text-white shadow-sm transition active:scale-95"
-            >
-              <span>ကြည့်ရန်</span>
-              <ExternalLink className="size-3.5" />
-            </a>
-          </div>
-
-          {openFbElectric ? (
-            <div className="mt-3 overflow-hidden rounded-2xl border border-amber-200 bg-white">
-              <iframe
-                title="လျှပ်စစ်မီးသတင်း"
-                src={fbPageEmbedSrc(FB_ELECTRICITY_URL)}
-                className="h-[430px] w-full border-0"
-                scrolling="no"
-                allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
-                loading="lazy"
-              />
-            </div>
-          ) : null}
-        </div>
+          );
+        })}
 
         {/* 9.5 မိုးလေဝသ Card */}
         <div className="rounded-3xl border border-sky-200/80 bg-sky-50/80 p-4 shadow-sm">
