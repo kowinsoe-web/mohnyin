@@ -255,9 +255,39 @@ const DEFAULT_WEATHER_VIDEO: WeatherVideoItem = {
   thumbnail: "https://i.ytimg.com/vi/07ExmqoyV9w/hqdefault.jpg",
 };
 
+function parseFbCardMeta(
+  rawContent: string | null | undefined,
+  url: string,
+  fallbackIndex: number,
+): { theme: "guide" | "electric"; kind: "page" | "post" } {
+  const defaultKind: "page" | "post" = /\/(posts|permalink|videos|reel|watch|photo|share\/p|share\/v)\b/i.test(url)
+    ? "post"
+    : "page";
+  const defaultTheme: "guide" | "electric" = fallbackIndex % 2 === 1 ? "electric" : "guide";
+
+  if (!rawContent) return { theme: defaultTheme, kind: defaultKind };
+  try {
+    const parsed = JSON.parse(rawContent) as { theme?: string; kind?: string };
+    return {
+      theme: parsed.theme === "electric" ? "electric" : "guide",
+      kind: parsed.kind === "post" || parsed.kind === "page" ? parsed.kind : defaultKind,
+    };
+  } catch {
+    return {
+      theme: rawContent === "electric" ? "electric" : defaultTheme,
+      kind: defaultKind,
+    };
+  }
+}
+
 function fbPageEmbedSrc(pageUrl: string): string {
   const encoded = encodeURIComponent(pageUrl);
   return `https://www.facebook.com/plugins/page.php?href=${encoded}&tabs=timeline&width=360&height=430&small_header=false&adapt_container_width=true&hide_cover=false&show_facepile=false`;
+}
+
+function fbPostEmbedSrc(postUrl: string): string {
+  const encoded = encodeURIComponent(postUrl);
+  return `https://www.facebook.com/plugins/post.php?href=${encoded}&show_text=true&width=500`;
 }
 
 function normalizeExternalUrl(raw: string): string {
@@ -1512,10 +1542,12 @@ function Home() {
           <ChevronRight className="size-5 shrink-0 text-white/90" />
         </Link>
 
-        {/* 8 & 9. Dynamic Facebook Page Cards (Admin Dashboard မှ အဖွင့်အပိတ် / အသစ်ထည့် / ပြင် / ဖျက် လုပ်နိုင်သည်) */}
+        {/* 8 & 9. Dynamic Facebook Page / Post Cards (Admin Dashboard မှ အဖွင့်အပိတ် / အသစ်ထည့် / ပြင် / ဖျက် လုပ်နိုင်သည်) */}
         {fbPageItems.map((page, idx) => {
           const pageUrl = normalizeExternalUrl(page.website_url) || FB_DISTRICT_GUIDE_URL;
-          const isElectric = page.content === "electric" || idx % 2 === 1;
+          const meta = parseFbCardMeta(page.content, pageUrl, idx);
+          const isElectric = meta.theme === "electric";
+          const isPost = meta.kind === "post";
           const isOpen = openFbPageId === page.id;
 
           return (
@@ -1575,9 +1607,9 @@ function Home() {
                 >
                   <iframe
                     title={page.title}
-                    src={fbPageEmbedSrc(pageUrl)}
-                    className="h-[430px] w-full border-0"
-                    scrolling="no"
+                    src={isPost ? fbPostEmbedSrc(pageUrl) : fbPageEmbedSrc(pageUrl)}
+                    className={isPost ? "h-[520px] w-full border-0" : "h-[430px] w-full border-0"}
+                    scrolling={isPost ? "yes" : "no"}
                     allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
                     loading="lazy"
                   />
