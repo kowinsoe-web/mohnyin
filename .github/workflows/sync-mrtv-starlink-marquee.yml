@@ -37,6 +37,11 @@ jobs:
             "title": "🌐 Website ကြည့်ရန်",
             "url": "https://mohnyin.com/",
             "sort_order": 5
+          },
+          {
+            "title": "🎬 Mahar Official Movies (YouTube)",
+            "url": "https://www.youtube.com/@MaharOfficialMovies",
+            "sort_order": 6
           }
         ]
     steps:
