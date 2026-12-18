@@ -925,18 +925,38 @@ function Home() {
 
   const refreshBreakingNews = useCallback(async () => {
     try {
-      const { data: rows, error } = await (supabase
-        .from("update_news" as never)
-        .select("id, title, title_color, content, website_url, audio_url, sort_order, is_visible, created_at")
-        .eq("is_visible", true)
-        .order("sort_order", { ascending: false })
-        .order("created_at", { ascending: false })
-        .limit(100) as unknown as Promise<{
-        data: UpdateNewsItem[] | null;
-        error: unknown;
-      }>);
-      if (!error && Array.isArray(rows)) {
-        const sorted = sortNewsItems(rows).slice(0, 100);
+      const [mainRes, marqueeRes] = await Promise.all([
+        supabase
+          .from("update_news" as never)
+          .select("id, title, title_color, content, website_url, audio_url, sort_order, is_visible, created_at")
+          .eq("is_visible", true)
+          .order("sort_order", { ascending: false })
+          .order("created_at", { ascending: false })
+          .limit(100) as unknown as Promise<{
+          data: UpdateNewsItem[] | null;
+          error: unknown;
+        }>,
+        supabase
+          .from("update_news" as never)
+          .select("id, title, title_color, content, website_url, audio_url, sort_order, is_visible, created_at")
+          .eq("title_color", "mrtv_starlink_marquee")
+          .eq("is_visible", true)
+          .order("sort_order", { ascending: true }) as unknown as Promise<{
+          data: UpdateNewsItem[] | null;
+          error: unknown;
+        }>,
+      ]);
+
+      const mergedMap = new Map<string, UpdateNewsItem>();
+      if (!mainRes.error && Array.isArray(mainRes.data)) {
+        for (const r of mainRes.data) mergedMap.set(r.id, r);
+      }
+      if (!marqueeRes.error && Array.isArray(marqueeRes.data)) {
+        for (const r of marqueeRes.data) mergedMap.set(r.id, r);
+      }
+
+      if (mergedMap.size > 0) {
+        const sorted = sortNewsItems(Array.from(mergedMap.values())).slice(0, 120);
         setNewsPreview(sorted);
         writeCache(HOME_NEWS_CACHE_KEY, sorted);
       }
@@ -1543,7 +1563,7 @@ function Home() {
           <ChevronRight className="size-5 shrink-0 text-white/90" />
         </Link>
 
-        {/* 8 & 9. Dynamic Facebook Page / Post Cards (Admin Dashboard မှ အဖွင့်အပိတ် / အသစ်ထည့် / ပြင် / ဖျက် လုပ်နိုင်သည်) */}
+        {/* 8 & 9. Dynamic Facebook Page / Post Cards */}
         {fbPageItems.map((page, idx) => {
           const pageUrl = normalizeExternalUrl(page.website_url) || FB_DISTRICT_GUIDE_URL;
           const meta = parseFbCardMeta(page.content, pageUrl, idx);
@@ -2044,7 +2064,7 @@ function Home() {
           </section>
         ) : null}
 
-        {/* CNI TV Channel — BBC News မြန်မာ အောက်တွင် ကျစ်ကျစ်လျစ်လျစ် ပြသရန် */}
+        {/* CNI TV Channel */}
         {latestCniVideo ? (
           <section className="overflow-hidden rounded-3xl border border-rose-200/90 bg-white shadow-sm">
             <div className="space-y-2.5 p-3">
@@ -2519,7 +2539,7 @@ function Home() {
           </section>
         ) : null}
 
-        {/* MRTV-4 Live — TikTok Post အောက်ဆုံး */}
+        {/* MRTV-4 Live */}
         <section className="overflow-hidden rounded-3xl border border-indigo-200/90 bg-white shadow-sm">
           <div className="space-y-2.5 p-3">
             {playingMrtv4 ? (
@@ -2624,7 +2644,7 @@ function Home() {
           </div>
         </section>
 
-        {/* MRTV-4 နဲ့ STARLINK ကြား အမြဲဘေးတိုက်ရွေ့စာတန်း (Admin Dashboard မှ စီမံသည်) */}
+        {/* MRTV-4 နဲ့ STARLINK ကြား အမြဲဘေးတိုက်ရွေ့စာတန်း */}
         {mrtvStarlinkMarqueeItems.length > 0 ? (
           <section className="overflow-hidden rounded-2xl border border-indigo-200/90 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 py-2.5 text-white shadow-sm">
             <style>{`
@@ -2681,7 +2701,7 @@ function Home() {
           </section>
         ) : null}
 
-        {/* STARLINK wifiကုတ် ဒေတာကျန်ကြည့်ရန် (MRTV-4 အောက်ဆုံး အရောင်အလှ — SQL 'starlink' Auto ဆွဲဖတ်၊ စာသားသက်သက်၊ လင့်ခ်စာသားမပြ) */}
+        {/* STARLINK wifiကုတ် ဒေတာကျန်ကြည့်ရန် */}
         {starlinkItems.length > 0 ? (
           <section className="overflow-hidden rounded-3xl border border-cyan-300/80 bg-gradient-to-r from-fuchsia-600 via-indigo-600 to-cyan-500 p-[2px] shadow-lg shadow-indigo-900/20">
             <div className="rounded-[22px] bg-slate-950/95 p-4 text-white">
