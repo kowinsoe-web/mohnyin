@@ -20,113 +20,101 @@ jobs:
           set -e
           python3 -m pip install -q --upgrade yt-dlp
 
-          upsert_news() {
-            TAG="$1"
-            LABEL="$2"
-            VIDEO_TITLE="$3"
-            WATCH_URL="$4"
-            THUMB_URL="$5"
-            PUBLISHED="$6"
+          VID_JSON=$(yt-dlp --flat-playlist --playlist-end 1 -J "https://www.youtube.com/@MaharOfficialMovies/videos" 2>/dev/null || echo "{}")
+          STR_JSON=$(yt-dlp --flat-playlist --playlist-end 1 -J "https://www.youtube.com/@MaharOfficialMovies/streams" 2>/dev/null || echo "{}")
 
-            SUPA_URL="${SUPABASE_URL%/}"
+          export VID_JSON STR_JSON
 
-            EXISTING=$(curl -sSL \
-              -H "apikey: ${SUPABASE_ANON_KEY}" \
-              -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
-              "${SUPA_URL}/rest/v1/update_news?title_color=eq.${TAG}&select=id,website_url")
+          python3 - <<'EOF'
+          import json
+          import os
+          import urllib.request
+          from datetime import datetime, timezone
 
-            ALREADY=$(printf '%s' "$EXISTING" | WATCH_URL="$WATCH_URL" python3 -c '
-import os, sys, json
-rows = json.loads(sys.stdin.read() or "[]")
-print("yes" if len(rows) == 1 and rows[0].get("website_url") == os.environ["WATCH_URL"] else "no")
-')
+          supa_url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+          anon_key = os.environ.get("SUPABASE_ANON_KEY", "").strip()
 
-            if [ "$ALREADY" = "yes" ]; then
-              echo "[$TAG] Already up-to-date: $WATCH_URL"
-              return 0
-            fi
+          if not supa_url or not anon_key:
+              print("Warning: Missing SUPABASE_URL or SUPABASE_ANON_KEY")
+              raise SystemExit(0)
 
-            curl -sSL -X DELETE \
-              -H "apikey: ${SUPABASE_ANON_KEY}" \
-              -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
-              "${SUPA_URL}/rest/v1/update_news?title_color=eq.${TAG}"
+          candidates = []
+          for raw_env, src in [("VID_JSON", "videos"), ("STR_JSON", "streams")]:
+              try:
+                  data = json.loads(os.environ.get(raw_env, "{}"))
+                  entries = data.get("entries") or []
+                  if entries:
+                      e = entries[0]
+                      vid = str(e.get("id") or "").strip()
+                      title = str(e.get("title") or "").strip()
+                      ts = e.get("timestamp") or e.get("release_timestamp") or 0
+                      if vid and title:
+                          candidates.append((ts, vid, title, src))
+              except Exception:
+                  pass
 
-            PAYLOAD=$(VIDEO_TITLE="$VIDEO_TITLE" TAG="$TAG" LABEL="$LABEL" WATCH_URL="$WATCH_URL" THUMB_URL="$THUMB_URL" PUBLISHED="$PUBLISHED" python3 -c '
-import os, json
-print(json.dumps({
-    "title": os.environ["VIDEO_TITLE"],
-    "title_color": os.environ["TAG"],
-    "content": os.environ["LABEL"],
-    "website_url": os.environ["WATCH_URL"],
-    "audio_url": os.environ["THUMB_URL"],
-    "sort_order": 0,
-    "is_visible": True,
-    "created_at": os.environ["PUBLISHED"]
-}))
-')
+          if not candidates:
+              print("Warning: Could not resolve latest video for @MaharOfficialMovies")
+              raise SystemExit(0)
 
-            curl -sSL -f -X POST \
-              -H "apikey: ${SUPABASE_ANON_KEY}" \
-              -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
-              -H "Content-Type: application/json" \
-              -H "Prefer: return=minimal" \
-              -d "$PAYLOAD" \
-              "${SUPA_URL}/rest/v1/update_news"
+          candidates.sort(key=lambda x: (x[0], 1 if x[3] == "videos" else 0), reverse=True)
+          ts, video_id, video_title, _ = candidates[0]
+          published = (
+              datetime.fromtimestamp(ts, tz=timezone.utc).isoformat()
+              if ts
+              else datetime.now(timezone.utc).isoformat()
+          )
 
-            echo "[$TAG] Successfully synced: $WATCH_URL - $VIDEO_TITLE"
+          watch_url = f"https://www.youtube.com/watch?v={video_id}"
+          thumb_url = f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg"
+          tag = "mahar"
+          label = "Mahar Official Movies — နောက်ဆုံးရ ဗီဒီယို"
+
+          headers = {
+              "apikey": anon_key,
+              "Authorization": f"Bearer {anon_key}",
+              "Content-Type": "application/json",
+              "Prefer": "return=minimal",
           }
 
-          sync_channel() {
-            TAG="$1"
-            HANDLE="$2"
-            LABEL="$3"
+          check_req = urllib.request.Request(
+              f"{supa_url}/rest/v1/update_news?title_color=eq.{tag}&select=id,website_url",
+              headers={"apikey": anon_key, "Authorization": f"Bearer {anon_key}"},
+          )
+          with urllib.request.urlopen(check_req, timeout=30) as resp:
+              existing = json.loads(resp.read().decode("utf-8") or "[]")
 
-            VID_JSON=$(yt-dlp --flat-playlist --playlist-end 1 -J "https://www.youtube.com/${HANDLE}/videos" 2>/dev/null || echo "{}")
-            STR_JSON=$(yt-dlp --flat-playlist --playlist-end 1 -J "https://www.youtube.com/${HANDLE}/streams" 2>/dev/null || echo "{}")
+          if len(existing) == 1 and existing[0].get("website_url") == watch_url:
+              print(f"[{tag}] Already up-to-date: {watch_url}")
+              raise SystemExit(0)
 
-            export VID_JSON STR_JSON
+          del_req = urllib.request.Request(
+              f"{supa_url}/rest/v1/update_news?title_color=eq.{tag}",
+              method="DELETE",
+              headers=headers,
+          )
+          with urllib.request.urlopen(del_req, timeout=30) as resp:
+              resp.read()
 
-            PARSED=$(python3 - << 'EOF'
-import os, json
-from datetime import datetime, timezone
-
-candidates = []
-for raw_env, src in [("VID_JSON", "videos"), ("STR_JSON", "streams")]:
-    try:
-        data = json.loads(os.environ.get(raw_env, "{}"))
-        entries = data.get("entries") or []
-        if entries:
-            e = entries[0]
-            vid = (e.get("id") or "").strip()
-            title = (e.get("title") or "").strip()
-            ts = e.get("timestamp") or e.get("release_timestamp") or 0
-            if vid and title:
-                candidates.append((ts, vid, title, src))
-    except Exception:
-        pass
-
-if not candidates:
-    exit(0)
-
-candidates.sort(key=lambda x: (x[0], 1 if x[3] == "videos" else 0), reverse=True)
-best = candidates[0]
-pub_iso = datetime.fromtimestamp(best[0], tz=timezone.utc).isoformat() if best[0] else datetime.now(timezone.utc).isoformat()
-print(f"{best[1]}\t{pub_iso}\t{best[3]}\t{best[2]}")
-EOF
-            )
-
-            VIDEO_ID=$(printf '%s' "$PARSED" | cut -f1)
-            PUBLISHED=$(printf '%s' "$PARSED" | cut -f2)
-            VIDEO_TITLE=$(printf '%s' "$PARSED" | cut -f4-)
-
-            if [ -z "$VIDEO_ID" ] || [ -z "$VIDEO_TITLE" ]; then
-              echo "Warning: Could not resolve latest video for ${HANDLE}"
-              return 0
-            fi
-
-            WATCH_URL="https://www.youtube.com/watch?v=${VIDEO_ID}"
-            THUMB_URL="https://i.ytimg.com/vi/${VIDEO_ID}/hqdefault.jpg"
-            upsert_news "$TAG" "$LABEL" "$VIDEO_TITLE" "$WATCH_URL" "$THUMB_URL" "$PUBLISHED"
+          payload = {
+              "title": video_title,
+              "title_color": tag,
+              "content": label,
+              "website_url": watch_url,
+              "audio_url": thumb_url,
+              "sort_order": 0,
+              "is_visible": True,
+              "created_at": published,
           }
 
-          sync_channel "mahar" "@MaharOfficialMovies" "Mahar Official Movies — နောက်ဆုံးရ ဗီဒီယို"
+          post_req = urllib.request.Request(
+              f"{supa_url}/rest/v1/update_news",
+              data=json.dumps(payload).encode("utf-8"),
+              method="POST",
+              headers=headers,
+          )
+          with urllib.request.urlopen(post_req, timeout=30) as resp:
+              resp.read()
+
+          print(f"[{tag}] Successfully synced: {watch_url} - {video_title}")
+          EOF
