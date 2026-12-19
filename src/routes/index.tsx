@@ -576,6 +576,7 @@ function Home() {
   const [playingWeatherVideoId, setPlayingWeatherVideoId] = useState<string | null>(null);
   const [playingMrtv4, setPlayingMrtv4] = useState(false);
   const [mrtv4Expanded, setMrtv4Expanded] = useState(false);
+  const [playingMaharVideoId, setPlayingMaharVideoId] = useState<string | null>(null);
   const [openStarlinkCard, setOpenStarlinkCard] = useState(false);
   const [selectedTown, setSelectedTown] = useState<string | null>(null);
   const [selectedTravelPost, setSelectedTravelPost] = useState<TravelPost | null>(null);
@@ -690,6 +691,17 @@ function Home() {
 
   const clock = useMemo(() => getMyanmarClock(now), [now]);
 
+  const latestMaharVideo = useMemo(
+    () =>
+      newsPreview
+        .filter((item) => item.title_color === "mahar")
+        .sort((a, b) => {
+          const aTime = a.created_at ? new Date(a.created_at).getTime() : 0;
+          const bTime = b.created_at ? new Date(b.created_at).getTime() : 0;
+          return bTime - aTime;
+        })[0] ?? null,
+    [newsPreview]
+  );
   const latestBbcVideo = useMemo(
     () =>
       newsPreview
@@ -784,6 +796,10 @@ function Home() {
     [newsPreview]
   );
 
+  const maharYouTubeId = useMemo(
+    () => (latestMaharVideo ? extractYouTubeId(latestMaharVideo.website_url) : ""),
+    [latestMaharVideo]
+  );
   const bbcYouTubeId = useMemo(
     () => (latestBbcVideo ? extractYouTubeId(latestBbcVideo.website_url) : ""),
     [latestBbcVideo]
@@ -850,6 +866,7 @@ function Home() {
     () =>
       newsPreview.filter(
         (item) =>
+          item.title_color !== "mahar" &&
           item.title_color !== "bbc" &&
           item.title_color !== "cni" &&
           item.title_color !== "mnj" &&
@@ -2638,6 +2655,99 @@ function Home() {
             </div>
           </div>
         </section>
+
+        {/* Mahar Official Movies ရုပ်သံပြ Card */}
+        {latestMaharVideo ? (
+          <section className="overflow-hidden rounded-3xl border border-amber-200/90 bg-white shadow-sm">
+            <div className="space-y-2.5 p-3">
+              {maharYouTubeId && playingMaharVideoId === maharYouTubeId ? (
+                <div className="space-y-2">
+                  <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-inner">
+                    <iframe
+                      title={latestMaharVideo.title}
+                      src={`https://www.youtube.com/embed/${maharYouTubeId}?autoplay=1&rel=0`}
+                      className="h-full w-full border-0"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      allowFullScreen
+                    />
+                  </div>
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setPlayingMaharVideoId(null)}
+                      className="rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-700"
+                    >
+                      ပိတ်ရန်
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  aria-label={`Mahar Official Movies ရုပ်သံပြ — ${latestMaharVideo.title}`}
+                  onClick={() => {
+                    if (maharYouTubeId) {
+                      setPlayingMaharVideoId(maharYouTubeId);
+                    } else {
+                      const target = normalizeExternalUrl(latestMaharVideo.website_url);
+                      if (target) window.open(target, "_blank", "noopener,noreferrer");
+                    }
+                  }}
+                  className="group relative block aspect-video w-full overflow-hidden rounded-2xl bg-slate-900 shadow-2xs focus:outline-none focus:ring-2 focus:ring-amber-500"
+                >
+                  {latestMaharVideo.audio_url?.trim() || maharYouTubeId ? (
+                    <img
+                      src={
+                        latestMaharVideo.audio_url?.trim() ||
+                        `https://i.ytimg.com/vi/${maharYouTubeId}/hqdefault.jpg`
+                      }
+                      alt={latestMaharVideo.title}
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-105 group-hover:opacity-90"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-white/90">
+                      <span className="text-sm font-extrabold">Mahar Official Movies</span>
+                    </div>
+                  )}
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/25 transition group-hover:bg-black/35">
+                    <div className="flex size-14 items-center justify-center rounded-full bg-[#ff0000] text-white shadow-lg transition group-hover:scale-110">
+                      <Play className="ml-0.5 size-7 fill-white" />
+                    </div>
+                  </div>
+                  <span className="absolute top-2.5 left-2.5 rounded-md bg-amber-600/95 px-2 py-0.5 text-[11px] font-extrabold text-white">
+                    Mahar Official Movies
+                  </span>
+                  <span className="absolute bottom-2.5 right-2.5 rounded-md bg-black/75 px-2 py-0.5 text-[11px] font-bold text-white">
+                    {maharYouTubeId ? "နှိပ်၍ ဖွင့်ကြည့်ရန်" : "YouTube တွင် ဖွင့်ရန်"}
+                  </span>
+                </button>
+              )}
+
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h3 className="line-clamp-3 text-sm font-extrabold leading-snug text-slate-900 sm:text-base">
+                    {latestMaharVideo.title}
+                  </h3>
+                  {latestMaharVideo.created_at ? (
+                    <p className="mt-1 text-[11px] font-semibold text-slate-500">
+                      {formatShortNewsDate(latestMaharVideo.created_at)}
+                    </p>
+                  ) : null}
+                </div>
+                <a
+                  href={normalizeExternalUrl(latestMaharVideo.website_url)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="YouTube တွင်ကြည့်ရန်"
+                  className="flex shrink-0 items-center gap-1 rounded-full bg-amber-600 px-3 py-1.5 text-[11px] font-bold text-white shadow-2xs hover:opacity-95"
+                >
+                  <span>YouTube</span>
+                  <ExternalLink className="size-3" />
+                </a>
+              </div>
+            </div>
+          </section>
+        ) : null}
 
         {/* MRTV-4 နဲ့ STARLINK ကြား အမြဲဘေးတိုက်ရွေ့စာတန်း */}
         {mrtvStarlinkMarqueeItems.length > 0 ? (
