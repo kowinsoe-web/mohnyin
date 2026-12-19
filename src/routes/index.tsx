@@ -229,6 +229,7 @@ const SERVICE_COLOR_PALETTE = [
 const COUNT_CACHE_KEY = "home-section-counts-v1";
 const STARRED_KEYS_CACHE = "home-starred-services-v1";
 const HOME_NEWS_CACHE_KEY = "home-breaking-news-preview-v2";
+const HOME_MARQUEE_CACHE_KEY = "home-mrtv-starlink-marquee-v1";
 type SectionCounts = Record<string, number>;
 
 const FB_DISTRICT_GUIDE_URL = "https://www.facebook.com/DistrictGuideApp";
@@ -559,6 +560,11 @@ function Home() {
   const [newsPreview, setNewsPreview] = useState<UpdateNewsItem[]>(() =>
     sortNewsItems(readCache<UpdateNewsItem[]>(HOME_NEWS_CACHE_KEY) ?? [])
   );
+  const [mrtvStarlinkMarqueeItems, setMrtvStarlinkMarqueeItems] = useState<UpdateNewsItem[]>(() =>
+    (readCache<UpdateNewsItem[]>(HOME_MARQUEE_CACHE_KEY) ?? [])
+      .filter((item) => item.is_visible !== false)
+      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+  );
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [openFbPageId, setOpenFbPageId] = useState<string | null>(null);
@@ -778,17 +784,6 @@ function Home() {
     [newsPreview]
   );
 
-  const mrtvStarlinkMarqueeItems = useMemo(
-    () =>
-      newsPreview
-        .filter(
-          (item) =>
-            item.title_color === "mrtv_starlink_marquee" && item.is_visible !== false
-        )
-        .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
-    [newsPreview]
-  );
-
   const bbcYouTubeId = useMemo(
     () => (latestBbcVideo ? extractYouTubeId(latestBbcVideo.website_url) : ""),
     [latestBbcVideo]
@@ -947,18 +942,18 @@ function Home() {
         }>,
       ]);
 
-      const mergedMap = new Map<string, UpdateNewsItem>();
       if (!mainRes.error && Array.isArray(mainRes.data)) {
-        for (const r of mainRes.data) mergedMap.set(r.id, r);
-      }
-      if (!marqueeRes.error && Array.isArray(marqueeRes.data)) {
-        for (const r of marqueeRes.data) mergedMap.set(r.id, r);
-      }
-
-      if (mergedMap.size > 0) {
-        const sorted = sortNewsItems(Array.from(mergedMap.values())).slice(0, 120);
+        const sorted = sortNewsItems(mainRes.data).slice(0, 100);
         setNewsPreview(sorted);
         writeCache(HOME_NEWS_CACHE_KEY, sorted);
+      }
+
+      if (!marqueeRes.error && Array.isArray(marqueeRes.data)) {
+        const sortedMarquee = [...marqueeRes.data].sort(
+          (a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)
+        );
+        setMrtvStarlinkMarqueeItems(sortedMarquee);
+        writeCache(HOME_MARQUEE_CACHE_KEY, sortedMarquee);
       }
     } catch {
       // Keep offline cache
