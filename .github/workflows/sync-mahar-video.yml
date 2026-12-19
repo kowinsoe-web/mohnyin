@@ -1,0 +1,132 @@
+name: Sync Mahar Official Movies Latest Video
+
+on:
+  schedule:
+    - cron: '*/20 * * * *'
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/sync-mahar-video.yml'
+
+jobs:
+  sync-mahar-video:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch Latest Mahar Official Movies Video via yt-dlp
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -e
+          python3 -m pip install -q --upgrade yt-dlp
+
+          upsert_news() {
+            TAG="$1"
+            LABEL="$2"
+            VIDEO_TITLE="$3"
+            WATCH_URL="$4"
+            THUMB_URL="$5"
+            PUBLISHED="$6"
+
+            SUPA_URL="${SUPABASE_URL%/}"
+
+            EXISTING=$(curl -sSL \
+              -H "apikey: ${SUPABASE_ANON_KEY}" \
+              -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
+              "${SUPA_URL}/rest/v1/update_news?title_color=eq.${TAG}&select=id,website_url")
+
+            ALREADY=$(printf '%s' "$EXISTING" | WATCH_URL="$WATCH_URL" python3 -c '
+import os, sys, json
+rows = json.loads(sys.stdin.read() or "[]")
+print("yes" if len(rows) == 1 and rows[0].get("website_url") == os.environ["WATCH_URL"] else "no")
+')
+
+            if [ "$ALREADY" = "yes" ]; then
+              echo "[$TAG] Already up-to-date: $WATCH_URL"
+              return 0
+            fi
+
+            curl -sSL -X DELETE \
+              -H "apikey: ${SUPABASE_ANON_KEY}" \
+              -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
+              "${SUPA_URL}/rest/v1/update_news?title_color=eq.${TAG}"
+
+            PAYLOAD=$(VIDEO_TITLE="$VIDEO_TITLE" TAG="$TAG" LABEL="$LABEL" WATCH_URL="$WATCH_URL" THUMB_URL="$THUMB_URL" PUBLISHED="$PUBLISHED" python3 -c '
+import os, json
+print(json.dumps({
+    "title": os.environ["VIDEO_TITLE"],
+    "title_color": os.environ["TAG"],
+    "content": os.environ["LABEL"],
+    "website_url": os.environ["WATCH_URL"],
+    "audio_url": os.environ["THUMB_URL"],
+    "sort_order": 0,
+    "is_visible": True,
+    "created_at": os.environ["PUBLISHED"]
+}))
+')
+
+            curl -sSL -f -X POST \
+              -H "apikey: ${SUPABASE_ANON_KEY}" \
+              -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
+              -H "Content-Type: application/json" \
+              -H "Prefer: return=minimal" \
+              -d "$PAYLOAD" \
+              "${SUPA_URL}/rest/v1/update_news"
+
+            echo "[$TAG] Successfully synced: $WATCH_URL - $VIDEO_TITLE"
+          }
+
+          sync_channel() {
+            TAG="$1"
+            HANDLE="$2"
+            LABEL="$3"
+
+            VID_JSON=$(yt-dlp --flat-playlist --playlist-end 1 -J "https://www.youtube.com/${HANDLE}/videos" 2>/dev/null || echo "{}")
+            STR_JSON=$(yt-dlp --flat-playlist --playlist-end 1 -J "https://www.youtube.com/${HANDLE}/streams" 2>/dev/null || echo "{}")
+
+            export VID_JSON STR_JSON
+
+            PARSED=$(python3 - << 'EOF'
+import os, json
+from datetime import datetime, timezone
+
+candidates = []
+for raw_env, src in [("VID_JSON", "videos"), ("STR_JSON", "streams")]:
+    try:
+        data = json.loads(os.environ.get(raw_env, "{}"))
+        entries = data.get("entries") or []
+        if entries:
+            e = entries[0]
+            vid = (e.get("id") or "").strip()
+            title = (e.get("title") or "").strip()
+            ts = e.get("timestamp") or e.get("release_timestamp") or 0
+            if vid and title:
+                candidates.append((ts, vid, title, src))
+    except Exception:
+        pass
+
+if not candidates:
+    exit(0)
+
+candidates.sort(key=lambda x: (x[0], 1 if x[3] == "videos" else 0), reverse=True)
+best = candidates[0]
+pub_iso = datetime.fromtimestamp(best[0], tz=timezone.utc).isoformat() if best[0] else datetime.now(timezone.utc).isoformat()
+print(f"{best[1]}\t{pub_iso}\t{best[3]}\t{best[2]}")
+EOF
+            )
+
+            VIDEO_ID=$(printf '%s' "$PARSED" | cut -f1)
+            PUBLISHED=$(printf '%s' "$PARSED" | cut -f2)
+            VIDEO_TITLE=$(printf '%s' "$PARSED" | cut -f4-)
+
+            if [ -z "$VIDEO_ID" ] || [ -z "$VIDEO_TITLE" ]; then
+              echo "Warning: Could not resolve latest video for ${HANDLE}"
+              return 0
+            fi
+
+            WATCH_URL="https://www.youtube.com/watch?v=${VIDEO_ID}"
+            THUMB_URL="https://i.ytimg.com/vi/${VIDEO_ID}/hqdefault.jpg"
+            upsert_news "$TAG" "$LABEL" "$VIDEO_TITLE" "$WATCH_URL" "$THUMB_URL" "$PUBLISHED"
+          }
+
+          sync_channel "mahar" "@MaharOfficialMovies" "Mahar Official Movies — နောက်ဆုံးရ ဗီဒီယို"
