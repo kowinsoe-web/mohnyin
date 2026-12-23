@@ -1167,6 +1167,7 @@ function Home() {
   }, [allTravelPosts, selectedTown]);
 
   const inlineSections = sections.filter((s) => !SECTION_LINKS[s.key] && !hiddenKeys.has(s.key));
+  const routeNewsSection = inlineSections.find((s) => s.key === "route_news");
 
   return (
     <div className="min-h-screen bg-[#e8f1fb] pb-12">
@@ -1484,7 +1485,18 @@ function Home() {
           {bundle.audios.length > 0 ? <AudioSection audios={bundle.audios} /> : null}
         </section>
 
-        {/* 5. အသုံးများသော */}
+        {/* 5. Update photo (အသုံးများသော အပေါ်မှာ ထားထားသည်) */}
+        {routeNewsSection ? (
+          <section id="route_news" className="space-y-2.5">
+            <div className="flex items-center gap-2 px-1">
+              <span className="h-5 w-1.5 rounded-full bg-blue-600" />
+              <h2 className="text-base font-extrabold text-sky-950">Update photo</h2>
+            </div>
+            <RouteNewsSection rows={bundle.routeNews ?? []} />
+          </section>
+        ) : null}
+
+        {/* 6. အသုံးများသော */}
         <section className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm">
           <style>{`
             @keyframes servicesMarqueeScroll {
@@ -1546,16 +1558,15 @@ function Home() {
           </div>
         </section>
 
-        {/* 6. လမ်းကြောင်းဆိုင်ရာ သတင်းများ & Remaining Inline Sections */}
+        {/* Remaining Inline Sections (route_news ကို အပေါ်မှာ ပြပြီးသားမို့ ချန်ထားသည်) */}
         {inlineSections
-          .filter((s) => s.key !== "schedule" && s.key !== "audio")
+          .filter((s) => s.key !== "schedule" && s.key !== "audio" && s.key !== "route_news")
           .map((section) => (
             <section key={section.key} id={section.key} className="space-y-2.5">
               <div className="flex items-center gap-2 px-1">
                 <span className="h-5 w-1.5 rounded-full bg-sky-700" />
                 <h2 className="text-base font-extrabold text-sky-950">{section.label}</h2>
               </div>
-              {section.key === "route_news" ? <RouteNewsSection rows={bundle.routeNews ?? []} /> : null}
             </section>
           ))}
 
