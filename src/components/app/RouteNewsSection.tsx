@@ -1,6 +1,53 @@
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, X } from "lucide-react";
 import type { RouteNews } from "@/lib/data";
+
+function extractMediaSource(raw: string | null | undefined): string {
+  const trimmed = raw?.trim() ?? "";
+  if (!trimmed) return "";
+  const iframeSrcMatch = trimmed.match(/<iframe[^>]*\bsrc=["']([^"']+)["']/i);
+  if (iframeSrcMatch?.[1]) return iframeSrcMatch[1].trim();
+  const srcMatch = trimmed.match(/src=["']([^"']+)["']/i);
+  if (srcMatch?.[1]) return srcMatch[1].trim();
+  return trimmed;
+}
+
+function getYouTubeEmbedUrl(url: string): string | null {
+  const match = url.match(/(?:v=|\/embed\/|youtu\.be\/|\/shorts\/)([a-zA-Z0-9_-]{11})/);
+  return match?.[1] ? `https://www.youtube.com/embed/${match[1]}?rel=0` : null;
+}
+
+function normalizeFacebookEmbedUrl(url: string): string | null {
+  if (/facebook\.com\/plugins\/(post|video)\.php/i.test(url)) {
+    try {
+      const parsed = new URL(url);
+      if (!parsed.searchParams.get("width")) {
+        parsed.searchParams.set("width", "360");
+      }
+      return parsed.toString();
+    } catch {
+      return url;
+    }
+  }
+  if (/facebook\.com\/.*\/(videos|reel|watch)\b/i.test(url)) {
+    return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(url)}&show_text=true&width=360`;
+  }
+  if (/facebook\.com\/.*\/(posts|permalink|photo|share\/p|share\/v)\b/i.test(url)) {
+    return `https://www.facebook.com/plugins/post.php?href=${encodeURIComponent(url)}&show_text=true&width=360`;
+  }
+  return null;
+}
+
+function getFacebookOriginalUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    const hrefParam = u.searchParams.get("href");
+    if (hrefParam) return hrefParam;
+  } catch {
+    // ignore
+  }
+  return url;
+}
 
 export function RouteNewsText({
   row,
@@ -62,15 +109,22 @@ function RouteNewsSlideCard({
   onOpenLightbox: (index: number) => void;
 }) {
   const [imgFailed, setImgFailed] = useState(false);
-  const src = r.image_url?.trim();
-  const showImage = Boolean(src) && !imgFailed;
+  const src = extractMediaSource(r.image_url);
+  const ytEmbed = src ? getYouTubeEmbedUrl(src) : null;
+  const fbEmbed = src ? normalizeFacebookEmbedUrl(src) : null;
+  const isEmbed = Boolean(ytEmbed || fbEmbed);
+  const showImage = Boolean(src) && !isEmbed && !imgFailed;
   const cleanTitle = r.title?.trim() ?? "";
   const cleanBody = r.body?.trim() ?? "";
   const showBody =
     Boolean(cleanBody) && cleanBody !== cleanTitle && cleanBody !== "ပုံသတင်း";
 
   return (
-    <div className="w-[88%] shrink-0 snap-center space-y-2.5 overflow-hidden rounded-2xl border border-blue-100/80 bg-white/95 p-3 text-sm shadow-sm sm:w-[75%]">
+    <div
+      className={`${
+        isEmbed ? "w-full" : "w-[88%] sm:w-[75%]"
+      } shrink-0 snap-center space-y-2.5 overflow-hidden rounded-2xl border border-blue-100/80 bg-white/95 p-3 text-sm shadow-sm`}
+    >
       <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
         <div className="flex min-w-0 items-center gap-2">
           <span className="inline-block h-4 w-1 shrink-0 rounded-full bg-blue-600" />
@@ -85,7 +139,40 @@ function RouteNewsSlideCard({
         ) : null}
       </div>
 
-      {showImage && src ? (
+      {ytEmbed ? (
+        <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-slate-200 bg-black">
+          <iframe
+            title={cleanTitle || "YouTube Video"}
+            src={ytEmbed}
+            className="h-full w-full border-0"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowFullScreen
+          />
+        </div>
+      ) : fbEmbed ? (
+        <div className="space-y-1.5">
+          <div className="relative h-[540px] w-full overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <iframe
+              title={cleanTitle || "Facebook Post"}
+              src={fbEmbed}
+              referrerPolicy="no-referrer-when-downgrade"
+              className="h-full w-full border-0"
+              scrolling="yes"
+              allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+              allowFullScreen
+            />
+          </div>
+          <a
+            href={getFacebookOriginalUrl(src)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 hover:underline"
+          >
+            <span>Facebook တွင် တိုက်ရိုက်ဖွင့်ရန်</span>
+            <ExternalLink className="size-3" />
+          </a>
+        </div>
+      ) : showImage ? (
         <button
           type="button"
           onClick={() => onOpenLightbox(index)}
@@ -118,7 +205,15 @@ export function RouteNewsSection({ rows }: { rows: RouteNews[] }) {
     return <p className="text-sm text-muted-foreground">သတင်းမရှိသေးပါ။</p>;
   }
 
-  const lightboxRows = visible.filter((r) => Boolean(r.image_url?.trim()));
+  const lightboxRows = visible.filter((r) => {
+    const src = extractMediaSource(r.image_url);
+    return (
+      Boolean(src) &&
+      !getYouTubeEmbedUrl(src) &&
+      !normalizeFacebookEmbedUrl(src)
+    );
+  });
+
   const currentLightboxRow =
     activeIndex !== null && lightboxRows[activeIndex]
       ? lightboxRows[activeIndex]
@@ -126,7 +221,11 @@ export function RouteNewsSection({ rows }: { rows: RouteNews[] }) {
 
   function openLightboxByVisibleIndex(visIdx: number) {
     const target = visible[visIdx];
-    const lbIdx = lightboxRows.findIndex((item) => item.id === target?.id);
+    const targetSrc = extractMediaSource(target?.image_url);
+    const lbIdx = lightboxRows.findIndex(
+      (item) =>
+        item.id === target?.id && extractMediaSource(item.image_url) === targetSrc
+    );
     if (lbIdx >= 0) setActiveIndex(lbIdx);
   }
 
@@ -186,7 +285,7 @@ export function RouteNewsSection({ rows }: { rows: RouteNews[] }) {
               ) : null}
 
               <img
-                src={currentLightboxRow.image_url ?? ""}
+                src={extractMediaSource(currentLightboxRow.image_url)}
                 alt={currentLightboxRow.title || "ပုံကြီးကြည့်ရန်"}
                 className="max-h-[80vh] w-auto max-w-full rounded-xl object-contain"
               />
