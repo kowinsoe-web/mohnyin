@@ -3,7 +3,11 @@ import type { Tables } from "@/integrations/supabase/types";
 import type { KnowledgeRow } from "./local-answer";
 
 export async function fetchAiInfo(): Promise<KnowledgeRow[]> {
-  const { data, error } = await supabase.from("ai_info").select("id,category,title,content,is_visible,updated_at").eq("is_visible", true).order("sort_order");
+  const { data, error } = await supabase
+    .from("ai_info")
+    .select("id,category,title,content,is_visible,updated_at")
+    .eq("is_visible", true)
+    .order("sort_order");
   if (error) throw new Error(error.message);
   return data ?? [];
 }
@@ -18,12 +22,21 @@ export type Audio = Tables<"audios">;
 export type Marquee = Tables<"marquees">;
 export type SplashSlide = Tables<"splash_slides">;
 export type Section = Tables<"sections">;
-export type RouteNews = Tables<"route_news">;
+export type RouteNews = Tables<"route_news"> & {
+  title?: string | null;
+  image_url?: string | null;
+};
+
 export async function fetchRouteNews(): Promise<RouteNews[]> {
-  const { data, error } = await supabase.from("route_news").select("*").order("sort_order").order("created_at", { ascending: false });
+  const { data, error } = await supabase
+    .from("route_news")
+    .select("*")
+    .order("sort_order")
+    .order("created_at", { ascending: false });
   if (error) throw new Error(error.message);
-  return data ?? [];
+  return (data ?? []) as RouteNews[];
 }
+
 export type LiveNotice = Tables<"live_notices">;
 export type LiveBoardSettings = Tables<"live_board_settings">;
 export type DemuSchedule = Tables<"demu_schedules">;
@@ -53,7 +66,11 @@ export async function fetchTrains(includeHidden = false): Promise<TrainWithStops
 
 export async function fetchPosts(): Promise<Post[]> {
   return unwrap(
-    await supabase.from("posts").select("*").order("is_pinned", { ascending: false }).order("created_at", { ascending: false }),
+    await supabase
+      .from("posts")
+      .select("*")
+      .order("is_pinned", { ascending: false })
+      .order("created_at", { ascending: false }),
   );
 }
 
