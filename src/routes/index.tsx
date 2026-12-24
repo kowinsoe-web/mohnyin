@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Eye,
   RefreshCw,
@@ -580,7 +580,8 @@ function Home() {
   const [openStarlinkCard, setOpenStarlinkCard] = useState(false);
   const [selectedTown, setSelectedTown] = useState<string | null>(null);
   const [selectedTravelPost, setSelectedTravelPost] = useState<TravelPost | null>(null);
-  const [selectedNewsItem, setSelectedNewsItem] = useState<UpdateNewsItem | null>(null);
+  const [selectedNewsIndex, setSelectedNewsIndex] = useState<number | null>(null);
+  const newsSlideRefs = useRef<Array<HTMLDivElement | null>>([]);
   const [newsFilter, setNewsFilter] = useState<string>("LATEST");
   const [playingBbcVideoId, setPlayingBbcVideoId] = useState<string | null>(null);
   const [playingCniVideoId, setPlayingCniVideoId] = useState<string | null>(null);
@@ -910,6 +911,14 @@ function Home() {
       return key === newsFilter;
     });
   }, [regularNewsPreview, newsFilter, now]);
+
+  useEffect(() => {
+    if (selectedNewsIndex === null) return;
+    const el = newsSlideRefs.current[selectedNewsIndex];
+    if (el) {
+      el.scrollIntoView({ behavior: "auto", inline: "start", block: "nearest" });
+    }
+  }, [selectedNewsIndex, filteredNewsPreview.length]);
 
   function handleToggleStar(key: string, label: string) {
     setStarredKeys((prev) => {
@@ -1974,7 +1983,7 @@ function Home() {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => setSelectedNewsItem(item)}
+                    onClick={() => setSelectedNewsIndex(idx)}
                     className={`flex min-h-[126px] flex-col justify-between rounded-2xl border bg-white p-3 text-left shadow-2xs transition active:scale-[0.98] hover:border-rose-300 ${
                       isStarred ? "border-amber-400 ring-1 ring-amber-300" : "border-rose-100"
                     }`}
@@ -2870,63 +2879,91 @@ function Home() {
 
       <MarqueeBar items={bundle.marquees} position="bottom" />
 
-      {/* BREAKING NEWS Reader Dialog */}
+      {/* BREAKING NEWS Reader Dialog (Horizontal Swipe, Unified Card) */}
       <Dialog
-        open={Boolean(selectedNewsItem)}
+        open={selectedNewsIndex !== null && Boolean(filteredNewsPreview[selectedNewsIndex])}
         onOpenChange={(open) => {
-          if (!open) setSelectedNewsItem(null);
+          if (!open) setSelectedNewsIndex(null);
         }}
       >
-        <DialogContent className="w-[92vw] max-w-[92vw] sm:max-w-md max-h-[84dvh] overflow-y-auto overflow-x-hidden rounded-2xl p-4 box-border">
+        <DialogContent className="w-[94vw] max-w-[94vw] sm:max-w-lg max-h-[86dvh] overflow-hidden rounded-2xl p-4 box-border">
           <DialogHeader className="min-w-0 pr-7 text-left">
-            <div className="mb-1 inline-flex w-fit items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-[11px] font-extrabold text-red-600">
-              <Flame className="size-3" /> BREAKING NEWS
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <div className="inline-flex w-fit items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-[11px] font-extrabold text-red-600">
+                <Flame className="size-3" /> BREAKING NEWS · ဘေးတိုက်ဆွဲရန်
+              </div>
+              {selectedNewsIndex !== null ? (
+                <span className="text-[11px] font-extrabold text-slate-500">
+                  {mmNum(String(selectedNewsIndex + 1))} / {mmNum(String(filteredNewsPreview.length))}
+                </span>
+              ) : null}
             </div>
-            <DialogTitle
-              className="break-words text-base font-extrabold leading-snug"
-              style={{ color: selectedNewsItem?.title_color || undefined }}
-            >
-              {selectedNewsItem?.title}
-            </DialogTitle>
-            <DialogDescription className="text-xs">
-              {selectedNewsItem?.created_at
-                ? new Date(selectedNewsItem.created_at).toLocaleString("my-MM")
-                : ""}
+            <DialogTitle className="sr-only">BREAKING NEWS</DialogTitle>
+            <DialogDescription className="sr-only">
+              ဘေးတိုက်ဆွဲ၍ သတင်းများ ဖတ်ရှုနိုင်ပါသည်။
             </DialogDescription>
           </DialogHeader>
 
-          {selectedNewsItem ? (
-            <div className="min-w-0 space-y-3">
-              {selectedNewsItem.content ? (
-                <div className="min-w-0 rounded-xl border border-rose-100 bg-rose-50/30 p-3">
-                  <ClickablePostText text={selectedNewsItem.content} />
-                </div>
-              ) : null}
-
-              {selectedNewsItem.audio_url ? (
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
-                  <div className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-slate-700">
-                    <Volume2 className="size-3.5 text-red-600" /> အသံဖိုင် နားဆင်ရန်
+          {selectedNewsIndex !== null ? (
+            <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {filteredNewsPreview.map((item, idx) => (
+                <div
+                  key={item.id}
+                  ref={(node) => {
+                    newsSlideRefs.current[idx] = node;
+                  }}
+                  className="max-h-[66dvh] w-full shrink-0 snap-center space-y-3 overflow-y-auto rounded-2xl border border-rose-100 bg-white p-4 shadow-2xs"
+                >
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2 text-[11px] font-bold text-slate-500">
+                    <span>
+                      {item.created_at
+                        ? new Date(item.created_at).toLocaleString("my-MM")
+                        : ""}
+                    </span>
+                    <span>
+                      #{mmNum(String(idx + 1))} / {mmNum(String(filteredNewsPreview.length))}
+                    </span>
                   </div>
-                  <audio controls src={selectedNewsItem.audio_url} className="w-full" />
-                </div>
-              ) : null}
 
-              {selectedNewsItem.website_url ? (
-                <Button asChild variant="outline" size="sm" className="w-full">
-                  <a
-                    href={
-                      /^https?:\/\//i.test(selectedNewsItem.website_url)
-                        ? selectedNewsItem.website_url
-                        : `https://${selectedNewsItem.website_url}`
-                    }
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <ExternalLink className="size-3.5" /> မူရင်းလင့်ခ် ဖွင့်ကြည့်ရန်
-                  </a>
-                </Button>
-              ) : null}
+                  <div className="space-y-2.5">
+                    <h3
+                      className="break-words text-base font-extrabold leading-snug"
+                      style={{ color: item.title_color || undefined }}
+                    >
+                      {item.title}
+                    </h3>
+
+                    {item.content && item.content.trim() !== item.title.trim() ? (
+                      <ClickablePostText text={item.content} />
+                    ) : null}
+                  </div>
+
+                  {item.audio_url ? (
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+                      <div className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                        <Volume2 className="size-3.5 text-red-600" /> အသံဖိုင် နားဆင်ရန်
+                      </div>
+                      <audio controls src={item.audio_url} className="w-full" />
+                    </div>
+                  ) : null}
+
+                  {item.website_url ? (
+                    <Button asChild variant="outline" size="sm" className="w-full bg-white">
+                      <a
+                        href={
+                          /^https?:\/\//i.test(item.website_url)
+                            ? item.website_url
+                            : `https://${item.website_url}`
+                        }
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <ExternalLink className="size-3.5" /> မူရင်းလင့်ခ် ဖွင့်ကြည့်ရန်
+                      </a>
+                    </Button>
+                  ) : null}
+                </div>
+              ))}
             </div>
           ) : null}
         </DialogContent>
