@@ -15,7 +15,7 @@ jobs:
       SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
       SUPABASE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
     steps:
-      - name: Fetch Kachin State Gov News & MohnyinAPK RSS & Insert to Supabase
+      - name: Fetch Kachin State Gov, MohnyinAPK & SH Media Group RSS & Insert to Supabase
         run: |
           node -e '
           const https = require("https");
@@ -126,6 +126,33 @@ jobs:
             return true;
           }
 
+          async function syncBlogspotRss({ label, rssUrl, titleColor }) {
+            try {
+              const rssXml = await fetchHtml(rssUrl);
+              const items = [...rssXml.matchAll(/<item[^>]*>([\s\S]*?)<\/item>/gi)].reverse();
+              console.log(`Found ${label} RSS items:`, items.length);
+
+              for (const itemMatch of items) {
+                const block = itemMatch[1];
+                const rawTitle = stripTags(extractTag(block, "title"));
+                const rawLink = decodeXmlEntities(extractTag(block, "link")).trim();
+                const rawDesc = extractTag(block, "description");
+                const content = stripTags(rawDesc) || rawTitle;
+
+                if (!rawTitle || !rawLink) continue;
+
+                await upsertNewsItem({
+                  title: rawTitle,
+                  title_color: titleColor,
+                  content,
+                  website_url: rawLink,
+                });
+              }
+            } catch (err) {
+              console.error(`${label} RSS sync error:`, err.message);
+            }
+          }
+
           (async () => {
             // 1) Kachin State Gov News
             try {
@@ -179,30 +206,17 @@ jobs:
             }
 
             // 2) MohnyinAPK Blogspot RSS
-            try {
-              const rssUrl = "https://mohnyinapk.blogspot.com/feeds/posts/default?alt=rss&max-results=15";
-              const rssXml = await fetchHtml(rssUrl);
-              const items = [...rssXml.matchAll(/<item[^>]*>([\s\S]*?)<\/item>/gi)].reverse();
-              console.log("Found MohnyinAPK RSS items:", items.length);
+            await syncBlogspotRss({
+              label: "MohnyinAPK",
+              rssUrl: "https://mohnyinapk.blogspot.com/feeds/posts/default?alt=rss&max-results=15",
+              titleColor: "emerald",
+            });
 
-              for (const itemMatch of items) {
-                const block = itemMatch[1];
-                const rawTitle = stripTags(extractTag(block, "title"));
-                const rawLink = decodeXmlEntities(extractTag(block, "link")).trim();
-                const rawDesc = extractTag(block, "description");
-                const content = stripTags(rawDesc) || rawTitle;
-
-                if (!rawTitle || !rawLink) continue;
-
-                await upsertNewsItem({
-                  title: rawTitle,
-                  title_color: "emerald",
-                  content,
-                  website_url: rawLink,
-                });
-              }
-            } catch (err) {
-              console.error("MohnyinAPK RSS sync error:", err.message);
-            }
+            // 3) SH Media Group Blogspot RSS
+            await syncBlogspotRss({
+              label: "SH Media Group",
+              rssUrl: "https://shmediagroupmm.blogspot.com/feeds/posts/default?alt=rss&max-results=15",
+              titleColor: "amber",
+            });
           })();
           '
