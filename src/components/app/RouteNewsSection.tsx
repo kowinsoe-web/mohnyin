@@ -17,6 +17,18 @@ function getYouTubeEmbedUrl(url: string): string | null {
   return match?.[1] ? `https://www.youtube.com/embed/${match[1]}?rel=0` : null;
 }
 
+function getTikTokEmbedUrl(url: string): string | null {
+  const playerMatch = url.match(/tiktok\.com\/player\/v1\/(\d+)/i);
+  if (playerMatch?.[1]) {
+    return `https://www.tiktok.com/player/v1/${playerMatch[1]}?music_info=1&description=1&autoplay=0&muted=1&embed_from=embed_page`;
+  }
+  const videoMatch = url.match(/tiktok\.com\/.*\/(?:video|photo)\/(\d+)/i);
+  if (videoMatch?.[1]) {
+    return `https://www.tiktok.com/player/v1/${videoMatch[1]}?music_info=1&description=1&autoplay=0&muted=1&embed_from=embed_page`;
+  }
+  return null;
+}
+
 function normalizeFacebookEmbedUrl(url: string): string | null {
   if (/facebook\.com\/plugins\/(post|video)\.php/i.test(url)) {
     try {
@@ -111,8 +123,9 @@ function RouteNewsSlideCard({
   const [imgFailed, setImgFailed] = useState(false);
   const src = extractMediaSource(r.image_url);
   const ytEmbed = src ? getYouTubeEmbedUrl(src) : null;
+  const ttEmbed = src ? getTikTokEmbedUrl(src) : null;
   const fbEmbed = src ? normalizeFacebookEmbedUrl(src) : null;
-  const isEmbed = Boolean(ytEmbed || fbEmbed);
+  const isEmbed = Boolean(ytEmbed || ttEmbed || fbEmbed);
   const showImage = Boolean(src) && !isEmbed && !imgFailed;
   const cleanTitle = r.title?.trim() ?? "";
   const cleanBody = r.body?.trim() ?? "";
@@ -149,13 +162,35 @@ function RouteNewsSlideCard({
             allowFullScreen
           />
         </div>
+      ) : ttEmbed ? (
+        <div className="space-y-1.5">
+          <div className="relative mx-auto aspect-[9/16] max-h-[578px] w-full max-w-[325px] overflow-hidden rounded-xl border border-slate-200 bg-black">
+            <iframe
+              title={cleanTitle || "TikTok Video"}
+              src={ttEmbed}
+              referrerPolicy="no-referrer-when-downgrade"
+              className="h-full w-full border-0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; fullscreen; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+            />
+          </div>
+          <a
+            href={src}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-700 hover:underline"
+          >
+            <span>TikTok တွင် တိုက်ရိုက်ဖွင့်ရန်</span>
+            <ExternalLink className="size-3" />
+          </a>
+        </div>
       ) : fbEmbed ? (
         <div className="space-y-1.5">
           <div className="relative h-[540px] w-full overflow-hidden rounded-xl border border-slate-200 bg-white">
             <iframe
               title={cleanTitle || "Facebook Post"}
               src={fbEmbed}
-              referrerPolicy="no-referrer-when-downgrade"
+              referrerPolicy="no-referrer"
               className="h-full w-full border-0"
               scrolling="yes"
               allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
@@ -210,6 +245,7 @@ export function RouteNewsSection({ rows }: { rows: RouteNews[] }) {
     return (
       Boolean(src) &&
       !getYouTubeEmbedUrl(src) &&
+      !getTikTokEmbedUrl(src) &&
       !normalizeFacebookEmbedUrl(src)
     );
   });
