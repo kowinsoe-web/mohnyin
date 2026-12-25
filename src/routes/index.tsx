@@ -581,7 +581,8 @@ function Home() {
   const [selectedTown, setSelectedTown] = useState<string | null>(null);
   const [selectedTravelPost, setSelectedTravelPost] = useState<TravelPost | null>(null);
   const [selectedNewsIndex, setSelectedNewsIndex] = useState<number | null>(null);
-  const newsSlideRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const [activeSlideIndex, setActiveSlideIndex] = useState<number>(0);
+  const newsCarouselRef = useRef<HTMLDivElement | null>(null);
   const [newsFilter, setNewsFilter] = useState<string>("LATEST");
   const [playingBbcVideoId, setPlayingBbcVideoId] = useState<string | null>(null);
   const [playingCniVideoId, setPlayingCniVideoId] = useState<string | null>(null);
@@ -914,10 +915,24 @@ function Home() {
 
   useEffect(() => {
     if (selectedNewsIndex === null) return;
-    const el = newsSlideRefs.current[selectedNewsIndex];
-    if (el) {
-      el.scrollIntoView({ behavior: "auto", inline: "start", block: "nearest" });
-    }
+    setActiveSlideIndex(selectedNewsIndex);
+
+    const jumpToIndex = () => {
+      const container = newsCarouselRef.current;
+      if (!container) return;
+      container.scrollTo({
+        left: selectedNewsIndex * container.clientWidth,
+        behavior: "auto",
+      });
+    };
+
+    const raf = requestAnimationFrame(jumpToIndex);
+    const timer = setTimeout(jumpToIndex, 80);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+    };
   }, [selectedNewsIndex, filteredNewsPreview.length]);
 
   function handleToggleStar(key: string, label: string) {
@@ -2894,7 +2909,7 @@ function Home() {
               </div>
               {selectedNewsIndex !== null ? (
                 <span className="text-[11px] font-extrabold text-slate-500">
-                  {mmNum(String(selectedNewsIndex + 1))} / {mmNum(String(filteredNewsPreview.length))}
+                  {mmNum(String(activeSlideIndex + 1))} / {mmNum(String(filteredNewsPreview.length))}
                 </span>
               ) : null}
             </div>
@@ -2905,14 +2920,21 @@ function Home() {
           </DialogHeader>
 
           {selectedNewsIndex !== null ? (
-            <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div
+              ref={newsCarouselRef}
+              onScroll={(e) => {
+                const el = e.currentTarget;
+                if (!el.clientWidth) return;
+                const nextIdx = Math.round(el.scrollLeft / el.clientWidth);
+                const clamped = Math.max(0, Math.min(filteredNewsPreview.length - 1, nextIdx));
+                setActiveSlideIndex(clamped);
+              }}
+              className="flex snap-x snap-mandatory gap-0 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
               {filteredNewsPreview.map((item, idx) => (
                 <div
                   key={item.id}
-                  ref={(node) => {
-                    newsSlideRefs.current[idx] = node;
-                  }}
-                  className="max-h-[66dvh] w-full shrink-0 snap-center space-y-3 overflow-y-auto rounded-2xl border border-rose-100 bg-white p-4 shadow-2xs"
+                  className="max-h-[66dvh] w-full shrink-0 snap-start space-y-3 overflow-y-auto rounded-2xl border border-rose-100 bg-white p-4 shadow-2xs"
                 >
                   <div className="flex items-center justify-between border-b border-slate-100 pb-2 text-[11px] font-bold text-slate-500">
                     <span>
