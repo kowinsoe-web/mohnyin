@@ -25,14 +25,16 @@ export type Section = Tables<"sections">;
 export type RouteNews = Tables<"route_news"> & {
   title?: string | null;
   image_url?: string | null;
+  created_at?: string | null;
+  sort_order?: number | null;
 };
 
 export async function fetchRouteNews(): Promise<RouteNews[]> {
   const { data, error } = await supabase
     .from("route_news")
     .select("*")
-    .order("sort_order")
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .order("sort_order", { ascending: false });
   if (error) throw new Error(error.message);
   return (data ?? []) as RouteNews[];
 }
