@@ -232,10 +232,21 @@ function RouteNewsSlideCard({
   );
 }
 
+function sortRouteNewsLatestFirst(list: RouteNews[]): RouteNews[] {
+  return [...list].sort((a, b) => {
+    const aOrder = a.sort_order ?? 0;
+    const bOrder = b.sort_order ?? 0;
+    if (aOrder !== bOrder) return bOrder - aOrder;
+    const aTime = a.created_at ? new Date(a.created_at).getTime() : 0;
+    const bTime = b.created_at ? new Date(b.created_at).getTime() : 0;
+    return bTime - aTime;
+  });
+}
+
 export function RouteNewsSection({ rows }: { rows: RouteNews[] }) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
-  const visible = rows.filter((r) => r.is_visible).slice(0, 5);
+  const visible = sortRouteNewsLatestFirst(rows.filter((r) => r.is_visible)).slice(0, 5);
   if (!visible.length) {
     return <p className="text-sm text-muted-foreground">သတင်းမရှိသေးပါ။</p>;
   }
