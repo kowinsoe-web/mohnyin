@@ -248,6 +248,12 @@ type WeatherVideoItem = {
   thumbnail: string;
 };
 
+type MarqueePhotoPreview = {
+  src: string;
+  title: string;
+  linkUrl: string;
+};
+
 const DEFAULT_WEATHER_VIDEO: WeatherVideoItem = {
   title: "၁၆-၁၂-၂၀၂၆ ရက်နေ့ နံနက် ၇ နာရီအချိန် မိုးလေဝသ သတင်း",
   date: "16 ဒီဇင်ဘာ",
@@ -580,6 +586,7 @@ function Home() {
   const [openStarlinkCard, setOpenStarlinkCard] = useState(false);
   const [selectedTown, setSelectedTown] = useState<string | null>(null);
   const [selectedTravelPost, setSelectedTravelPost] = useState<TravelPost | null>(null);
+  const [selectedMarqueePhoto, setSelectedMarqueePhoto] = useState<MarqueePhotoPreview | null>(null);
   const [selectedNewsIndex, setSelectedNewsIndex] = useState<number | null>(null);
   const [activeSlideIndex, setActiveSlideIndex] = useState<number>(0);
   const newsCarouselRef = useRef<HTMLDivElement | null>(null);
@@ -789,6 +796,42 @@ function Home() {
         .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
     [newsPreview]
   );
+
+  const farePhotoEntries = useMemo<MarqueePhotoPreview[]>(() => {
+    const out: MarqueePhotoPreview[] = [];
+    for (const mItem of fareSearchMarqueeItems) {
+      let linkUrl = mItem.website_url?.trim() ?? "";
+      let imgUrl = mItem.audio_url?.trim() ?? "";
+      try {
+        const parsed = JSON.parse(mItem.content || "{}") as {
+          image?: string;
+          fb?: string;
+          yt?: string;
+          tt?: string;
+          web?: string;
+        };
+        if (parsed.image?.trim()) imgUrl = parsed.image.trim();
+        linkUrl =
+          parsed.fb?.trim() ||
+          parsed.yt?.trim() ||
+          parsed.tt?.trim() ||
+          parsed.web?.trim() ||
+          linkUrl;
+      } catch {
+        // ignore
+      }
+      if (!imgUrl && /^https?:\/\/.*\.(png|jpe?g|webp|gif)(\?.*)?$/i.test(mItem.title.trim())) {
+        imgUrl = mItem.title.trim();
+      }
+      if (!imgUrl) continue;
+      out.push({
+        src: imgUrl,
+        title: mItem.title || "ခရီးစဉ်ပုံ",
+        linkUrl: normalizeExternalUrl(linkUrl),
+      });
+    }
+    return out;
+  }, [fareSearchMarqueeItems]);
 
   const starlinkItems = useMemo(
     () =>
@@ -1363,9 +1406,9 @@ function Home() {
           </div>
         </section>
 
-        {/* 3. ခရီးစဉ်-လက်မှတ်ခ ရှာဖွေရန် အပေါ် ရောင်စုံ ၂ ထပ် ဘေးတိုက်ရွေ့စာတန်း */}
-        {fareSearchMarqueeItems.length > 0 ? (
-          <section className="overflow-hidden rounded-2xl border border-sky-200/90 bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 py-2 text-white shadow-sm">
+        {/* 3. ခရီးစဉ်-လက်မှတ်ခ ရှာဖွေရန် အပေါ် ဘေးတိုက်ရွေ့ (Normal Size + Tap Lightbox) */}
+        {farePhotoEntries.length > 0 ? (
+          <section className="overflow-hidden rounded-2xl border border-sky-200/90 bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 py-3 text-white shadow-sm">
             <style>{`
               @keyframes fareSearchMarqueeScroll {
                 0% { transform: translate3d(0, 0, 0); }
@@ -1376,72 +1419,30 @@ function Home() {
                 flex-wrap: nowrap;
                 width: max-content;
                 will-change: transform;
-                animation: fareSearchMarqueeScroll 18s linear infinite;
+                animation: fareSearchMarqueeScroll 26s linear infinite;
               }
             `}</style>
             <div className="animate-fare-search-marquee items-center">
-              {Array.from({ length: 4 }).map((_, repeatIdx) => (
-                <div key={`fare-loop-${repeatIdx}`} className="flex shrink-0 items-center gap-5 pr-5">
-                  {fareSearchMarqueeItems.map((mItem, idx) => {
-                    let colorKey = "cyan";
-                    let linkUrl = mItem.website_url?.trim() ?? "";
-                    try {
-                      const parsed = JSON.parse(mItem.content || "{}") as {
-                        color?: string;
-                        fb?: string;
-                        yt?: string;
-                        tt?: string;
-                        web?: string;
-                      };
-                      if (parsed.color) colorKey = parsed.color;
-                      linkUrl =
-                        parsed.fb?.trim() ||
-                        parsed.yt?.trim() ||
-                        parsed.tt?.trim() ||
-                        parsed.web?.trim() ||
-                        linkUrl;
-                    } catch {
-                      if (mItem.content?.trim()) colorKey = mItem.content.trim();
-                    }
-
-                    const targetUrl = normalizeExternalUrl(linkUrl);
-                    const palette = [
-                      "text-cyan-300 decoration-cyan-400/70",
-                      "text-amber-300 decoration-amber-400/70",
-                      "text-pink-300 decoration-pink-400/70",
-                      "text-emerald-300 decoration-emerald-400/70",
-                      "text-violet-300 decoration-violet-400/70",
-                    ];
-                    const colorMap: Record<string, string> = {
-                      cyan: "text-cyan-300 decoration-cyan-400/70",
-                      amber: "text-amber-300 decoration-amber-400/70",
-                      pink: "text-pink-300 decoration-pink-400/70",
-                      emerald: "text-emerald-300 decoration-emerald-400/70",
-                      violet: "text-violet-300 decoration-violet-400/70",
-                      white: "text-white decoration-white/70",
-                    };
-                    const colorClass =
-                      colorMap[colorKey] ?? palette[idx % palette.length];
-
-                    return targetUrl ? (
-                      <a
-                        key={`${repeatIdx}-${mItem.id}`}
-                        href={targetUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={`inline-block max-w-[240px] shrink-0 line-clamp-2 break-words text-xs font-extrabold leading-snug underline underline-offset-4 ${colorClass}`}
-                      >
-                        {mItem.title}
-                      </a>
-                    ) : (
-                      <span
-                        key={`${repeatIdx}-${mItem.id}`}
-                        className={`inline-block max-w-[240px] shrink-0 line-clamp-2 break-words text-xs font-extrabold leading-snug ${colorClass}`}
-                      >
-                        {mItem.title}
-                      </span>
-                    );
-                  })}
+              {Array.from({ length: farePhotoEntries.length === 1 ? 2 : 3 }).map((_, repeatIdx) => (
+                <div key={`fare-loop-${repeatIdx}`} className="flex shrink-0 items-center gap-3 pr-3">
+                  {farePhotoEntries.map((entry, idx) => (
+                    <button
+                      key={`${repeatIdx}-${idx}-${entry.src}`}
+                      type="button"
+                      onClick={() => setSelectedMarqueePhoto(entry)}
+                      className="shrink-0 overflow-hidden rounded-xl border border-white/20 bg-white p-1 shadow-xs transition active:scale-95"
+                    >
+                      <img
+                        src={entry.src}
+                        alt={entry.title}
+                        loading="lazy"
+                        onError={(e) => {
+                          e.currentTarget.parentElement?.remove();
+                        }}
+                        className="h-40 sm:h-48 w-auto max-w-[320px] object-contain"
+                      />
+                    </button>
+                  ))}
                 </div>
               ))}
             </div>
@@ -2893,6 +2894,49 @@ function Home() {
       </main>
 
       <MarqueeBar items={bundle.marquees} position="bottom" />
+
+      {/* Marquee Photo Lightbox Dialog */}
+      <Dialog
+        open={Boolean(selectedMarqueePhoto)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedMarqueePhoto(null);
+        }}
+      >
+        <DialogContent className="w-[94vw] max-w-[94vw] sm:max-w-2xl max-h-[88dvh] overflow-y-auto rounded-2xl p-4 box-border">
+          <DialogHeader className="min-w-0 pr-7 text-left">
+            <DialogTitle className="break-words text-sm font-extrabold text-slate-900">
+              {selectedMarqueePhoto?.title}
+            </DialogTitle>
+            <DialogDescription className="sr-only">
+              ပုံကို အရွယ်အစားအပြည့် ကြည့်ရှုနိုင်ပါသည်။
+            </DialogDescription>
+          </DialogHeader>
+
+          {selectedMarqueePhoto ? (
+            <div className="space-y-3">
+              <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-2">
+                <img
+                  src={selectedMarqueePhoto.src}
+                  alt={selectedMarqueePhoto.title}
+                  className="max-h-[68dvh] w-full object-contain"
+                />
+              </div>
+
+              {selectedMarqueePhoto.linkUrl ? (
+                <Button asChild variant="outline" size="sm" className="w-full bg-white">
+                  <a
+                    href={selectedMarqueePhoto.linkUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <ExternalLink className="size-3.5" /> မူရင်းလင့်ခ် ဖွင့်ကြည့်ရန်
+                  </a>
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
 
       {/* BREAKING NEWS Reader Dialog (Horizontal Swipe, Unified Card) */}
       <Dialog
