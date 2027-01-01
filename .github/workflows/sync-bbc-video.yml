@@ -30,12 +30,18 @@ jobs:
 
             SUPA_URL="${SUPABASE_URL%/}"
 
-            EXISTING=$(curl -sSL \
+            EXISTING=$(curl -sS -w "\n%{http_code}" \
               -H "apikey: ${SUPABASE_ANON_KEY}" \
               -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
               "${SUPA_URL}/rest/v1/update_news?title_color=eq.${TAG}&select=id,website_url")
+            CODE=$(printf '%s' "$EXISTING" | tail -n1)
+            BODY=$(printf '%s' "$EXISTING" | sed '$d')
+            if [ "$CODE" -ge 400 ]; then
+              echo "[$TAG] GET failed ($CODE): $BODY"
+              return 1
+            fi
 
-            ALREADY=$(printf '%s' "$EXISTING" | WATCH_URL="$WATCH_URL" python3 -c '
+            ALREADY=$(printf '%s' "$BODY" | WATCH_URL="$WATCH_URL" python3 -c '
           import os, sys, json
           rows = json.loads(sys.stdin.read() or "[]")
           print("yes" if len(rows) == 1 and rows[0].get("website_url") == os.environ["WATCH_URL"] else "no")
@@ -46,32 +52,40 @@ jobs:
               return 0
             fi
 
-            curl -sSL -X DELETE \
+            curl -sS -X DELETE \
               -H "apikey: ${SUPABASE_ANON_KEY}" \
               -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
-              "${SUPA_URL}/rest/v1/update_news?title_color=eq.${TAG}"
+              "${SUPA_URL}/rest/v1/update_news?title_color=eq.${TAG}" >/dev/null
 
             PAYLOAD=$(VIDEO_TITLE="$VIDEO_TITLE" TAG="$TAG" LABEL="$LABEL" WATCH_URL="$WATCH_URL" THUMB_URL="$THUMB_URL" PUBLISHED="$PUBLISHED" python3 -c '
           import os, json
+          thumb = (os.environ.get("THUMB_URL") or "").strip() or None
           print(json.dumps({
               "title": os.environ["VIDEO_TITLE"],
               "title_color": os.environ["TAG"],
               "content": os.environ["LABEL"],
               "website_url": os.environ["WATCH_URL"],
-              "audio_url": os.environ["THUMB_URL"],
+              "audio_url": thumb,
               "sort_order": 0,
               "is_visible": True,
               "created_at": os.environ["PUBLISHED"]
           }))
           ')
 
-            curl -sSL -f -X POST \
+            RESP=$(curl -sS -w "\n%{http_code}" -X POST \
               -H "apikey: ${SUPABASE_ANON_KEY}" \
               -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
               -H "Content-Type: application/json" \
               -H "Prefer: return=minimal" \
               -d "$PAYLOAD" \
-              "${SUPA_URL}/rest/v1/update_news"
+              "${SUPA_URL}/rest/v1/update_news")
+            POST_CODE=$(printf '%s' "$RESP" | tail -n1)
+            POST_BODY=$(printf '%s' "$RESP" | sed '$d')
+
+            if [ "$POST_CODE" -ge 400 ]; then
+              echo "[$TAG] POST failed ($POST_CODE): $POST_BODY"
+              return 1
+            fi
 
             echo "[$TAG] Successfully synced: $WATCH_URL - $VIDEO_TITLE"
           }
