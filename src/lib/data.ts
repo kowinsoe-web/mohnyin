@@ -39,8 +39,9 @@ export async function fetchRouteNews(): Promise<RouteNews[]> {
     const { data, error } = await (mohnyinSupabase
       .from("route_news" as never)
       .select("*")
-      .order("created_at", { ascending: false })
-      .order("sort_order", { ascending: false }) as unknown as Promise<{
+      .eq("is_visible", true)
+      .order("sort_order", { ascending: false })
+      .order("created_at", { ascending: false }) as unknown as Promise<{
       data: RouteNews[] | null;
       error: { message: string } | null;
     }>);
