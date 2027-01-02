@@ -21,6 +21,29 @@ export function writeCache<T>(key: string, data: T) {
   }
 }
 
+export function clearCache(key: string) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(PREFIX + key);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function clearAllCache() {
+  if (typeof window === "undefined") return;
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const k = window.localStorage.key(i);
+      if (k && k.startsWith(PREFIX)) keys.push(k);
+    }
+    for (const k of keys) window.localStorage.removeItem(k);
+  } catch {
+    /* ignore */
+  }
+}
+
 /**
  * Offline-first read: renders the last saved copy instantly, then refreshes
  * from the network when a connection is available.
@@ -68,8 +91,6 @@ export function useOnline() {
   return online;
 }
 
-// After the first hydration, later client-side page changes render fully at once,
-// so returning to the home page keeps its layout (and scroll position) stable.
 let hydratedOnce = false;
 
 export function useHydrated() {
