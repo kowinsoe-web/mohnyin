@@ -25,9 +25,13 @@ export type SplashSlide = Tables<"splash_slides">;
 export type Section = Tables<"sections">;
 export type RouteNews = Tables<"route_news"> & {
   title?: string | null;
+  body?: string | null;
+  color?: string | null;
+  style?: string | null;
   image_url?: string | null;
   created_at?: string | null;
   sort_order?: number | null;
+  is_visible?: boolean | null;
 };
 
 export async function fetchRouteNews(): Promise<RouteNews[]> {
@@ -163,7 +167,6 @@ export async function bumpViewers(): Promise<number> {
   return Number(data ?? 0);
 }
 
-/** Everything the app needs, in one offline-cacheable payload. */
 export type AppBundle = {
   stations: Station[];
   trains: TrainWithStops[];
@@ -241,7 +244,6 @@ export async function fetchAppBundle(): Promise<AppBundle> {
   };
 }
 
-/** အသိပေးစာများ ပြောင်းလဲတိုင်း real-time ဖြင့် အသိပေးမည်။ */
 export function subscribeNotifications(onChange: () => void): () => void {
   const channel = supabase
     .channel("notifications-live")
