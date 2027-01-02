@@ -566,9 +566,10 @@ function Home() {
 
   useEffect(() => {
     clearCache("app-bundle");
+    clearCache("app-bundle-v2");
   }, []);
 
-  const { data, loading, refresh } = useCached<AppBundle>("app-bundle-v2", fetchAppBundle);
+  const { data, loading, refresh } = useCached<AppBundle>("app-bundle-v3", fetchAppBundle);
   const travelCache = useCached<TravelPost[]>("travel-posts", fetchTravelPosts);
   const bundle = data ?? EMPTY;
 
