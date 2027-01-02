@@ -31,16 +31,24 @@ export type RouteNews = Tables<"route_news"> & {
 };
 
 export async function fetchRouteNews(): Promise<RouteNews[]> {
-  const { data, error } = await (mohnyinSupabase
-    .from("route_news" as never)
-    .select("*")
-    .order("created_at", { ascending: false })
-    .order("sort_order", { ascending: false }) as unknown as Promise<{
-    data: RouteNews[] | null;
-    error: { message: string } | null;
-  }>);
-  if (error) throw new Error(error.message);
-  return (data ?? []) as RouteNews[];
+  try {
+    const { data, error } = await (mohnyinSupabase
+      .from("route_news" as never)
+      .select("*")
+      .order("created_at", { ascending: false })
+      .order("sort_order", { ascending: false }) as unknown as Promise<{
+      data: RouteNews[] | null;
+      error: { message: string } | null;
+    }>);
+    if (error) {
+      console.error("fetchRouteNews error:", error.message);
+      return [];
+    }
+    return (data ?? []) as RouteNews[];
+  } catch (err) {
+    console.error("fetchRouteNews failed:", err);
+    return [];
+  }
 }
 
 export type LiveNotice = Tables<"live_notices">;
