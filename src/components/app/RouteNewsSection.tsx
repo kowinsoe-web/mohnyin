@@ -66,14 +66,15 @@ export function RouteNewsText({
 }: {
   row: Pick<RouteNews, "body" | "color" | "style">;
 }) {
+  const bodyText = row.body ?? "";
   const text = (
-    <span style={{ color: row.color }} className="whitespace-pre-wrap font-semibold">
-      {row.body}
+    <span style={{ color: row.color ?? undefined }} className="whitespace-pre-wrap font-semibold">
+      {bodyText}
     </span>
   );
 
   if (row.style === "scroll") {
-    const cleanText = row.body.replace(/\s*\n\s*/g, " · ");
+    const cleanText = bodyText.replace(/\s*\n\s*/g, " · ");
     const repeatedText = `${cleanText}   ★   ${cleanText}   ★   `;
 
     return (
@@ -96,7 +97,7 @@ export function RouteNewsText({
             animation-play-state: paused;
           }
         `}</style>
-        <div className="animate-seamless-marquee font-semibold" style={{ color: row.color }}>
+        <div className="animate-seamless-marquee font-semibold" style={{ color: row.color ?? undefined }}>
           <span className="pr-8">{repeatedText}</span>
           <span className="pr-8" aria-hidden="true">
             {repeatedText}
@@ -246,7 +247,7 @@ function sortRouteNewsLatestFirst(list: RouteNews[]): RouteNews[] {
 export function RouteNewsSection({ rows }: { rows: RouteNews[] }) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
-  const visible = sortRouteNewsLatestFirst(rows.filter((r) => r.is_visible)).slice(0, 5);
+  const visible = sortRouteNewsLatestFirst(rows.filter((r) => r.is_visible !== false)).slice(0, 5);
   if (!visible.length) {
     return <p className="text-sm text-muted-foreground">သတင်းမရှိသေးပါ။</p>;
   }
