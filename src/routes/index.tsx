@@ -60,7 +60,14 @@ import {
 import { fetchTravelPosts, type TravelPost } from "@/lib/travel";
 import { TRAVEL_TOWNS, OTHER_TOWN, townOf, phoneLink } from "@/lib/travel-rules";
 import { listOutbox } from "@/lib/outbox";
-import { useCached, useOnline, useHydrated, readCache, writeCache } from "@/lib/offline";
+import {
+  useCached,
+  useOnline,
+  useHydrated,
+  readCache,
+  writeCache,
+  clearCache,
+} from "@/lib/offline";
 import { useVersionCheck } from "@/lib/version";
 import { mmNum } from "@/lib/mm";
 import {
@@ -556,7 +563,12 @@ function Home() {
   const navigate = useNavigate();
   const hydrated = useHydrated();
   const online = useOnline();
-  const { data, loading, refresh } = useCached<AppBundle>("app-bundle", fetchAppBundle);
+
+  useEffect(() => {
+    clearCache("app-bundle");
+  }, []);
+
+  const { data, loading, refresh } = useCached<AppBundle>("app-bundle-v2", fetchAppBundle);
   const travelCache = useCached<TravelPost[]>("travel-posts", fetchTravelPosts);
   const bundle = data ?? EMPTY;
 
