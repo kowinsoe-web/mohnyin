@@ -49,6 +49,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { mohnyinSupabase } from "@/integrations/supabase/mohnyinClient";
 import {
   fetchAppBundle,
   bumpViewers,
@@ -228,8 +229,9 @@ const SERVICE_COLOR_PALETTE = [
 
 const COUNT_CACHE_KEY = "home-section-counts-v1";
 const STARRED_KEYS_CACHE = "home-starred-services-v1";
-const HOME_NEWS_CACHE_KEY = "home-breaking-news-preview-v2";
+const HOME_NEWS_CACHE_KEY = "home-breaking-news-preview-v3";
 const HOME_MARQUEE_CACHE_KEY = "home-mrtv-starlink-marquee-v1";
+const MOHNYIN_VIDEO_CHANNELS = ["bbc", "cni", "mnj", "vom", "tbh", "tiktok", "mahar", "weather"];
 type SectionCounts = Record<string, number>;
 
 const FB_DISTRICT_GUIDE_URL = "https://www.facebook.com/DistrictGuideApp";
@@ -238,7 +240,7 @@ const MRTV4_LIVE_URL = "https://www.pyoneplay.com/livetv/01gt74kf63194hkch7pbsp4
 
 const MOEZALA_WEB_URL = "https://www.moezala.gov.mm";
 const WEATHER_YT_CHANNEL_URL = "https://www.youtube.com/@studiodmh9534/videos";
-const WEATHER_CACHE_KEY = "dmh-weather-latest-yt-v2";
+const WEATHER_CACHE_KEY = "dmh-weather-latest-yt-v3";
 
 type WeatherVideoItem = {
   title: string;
@@ -491,6 +493,7 @@ const EMPTY: AppBundle = {
   demu: [],
   noticeLetters: [],
   noticeVideos: [],
+  routeNews: [],
   fetchedAt: "",
 };
 
@@ -602,7 +605,7 @@ function Home() {
   const loadWeatherVideo = useCallback(async () => {
     setWeatherLoading(true);
     try {
-      const { data: dbRows } = await (supabase.from("update_news" as never) as unknown as {
+      const { data: dbRows } = await (mohnyinSupabase.from("update_news" as never) as unknown as {
         select: (cols: string) => {
           eq: (col: string, val: string) => {
             eq: (col2: string, val2: boolean) => {
@@ -1004,8 +1007,8 @@ function Home() {
 
   const refreshBreakingNews = useCallback(async () => {
     try {
-      const [mainRes, marqueeRes] = await Promise.all([
-        supabase
+      const [mainRes, videoRes, marqueeRes] = await Promise.all([
+        mohnyinSupabase
           .from("update_news" as never)
           .select("id, title, title_color, content, website_url, audio_url, sort_order, is_visible, created_at")
           .eq("is_visible", true)
@@ -1015,7 +1018,17 @@ function Home() {
           data: UpdateNewsItem[] | null;
           error: unknown;
         }>,
-        supabase
+        mohnyinSupabase
+          .from("update_news" as never)
+          .select("id, title, title_color, content, website_url, audio_url, sort_order, is_visible, created_at")
+          .in("title_color", MOHNYIN_VIDEO_CHANNELS)
+          .eq("is_visible", true)
+          .order("created_at", { ascending: false })
+          .limit(30) as unknown as Promise<{
+          data: UpdateNewsItem[] | null;
+          error: unknown;
+        }>,
+        mohnyinSupabase
           .from("update_news" as never)
           .select("id, title, title_color, content, website_url, audio_url, sort_order, is_visible, created_at")
           .eq("title_color", "mrtv_starlink_marquee")
@@ -1026,8 +1039,14 @@ function Home() {
         }>,
       ]);
 
-      if (!mainRes.error && Array.isArray(mainRes.data)) {
-        const sorted = sortNewsItems(mainRes.data).slice(0, 100);
+      const combined = [
+        ...(Array.isArray(videoRes.data) ? videoRes.data : []),
+        ...(Array.isArray(mainRes.data) ? mainRes.data : []),
+      ];
+
+      if (!mainRes.error || !videoRes.error) {
+        const unique = Array.from(new Map(combined.map((r) => [r.id, r])).values());
+        const sorted = sortNewsItems(unique).slice(0, 120);
         setNewsPreview(sorted);
         writeCache(HOME_NEWS_CACHE_KEY, sorted);
       }
@@ -1124,14 +1143,23 @@ function Home() {
       .on("postgres_changes", { event: "*", schema: "public", table: "demu_schedules" }, () => void refreshCounts())
       .on("postgres_changes", { event: "*", schema: "public", table: "lottery_results" }, () => void refreshCounts())
       .on("postgres_changes", { event: "*", schema: "public", table: "ai_questions" }, () => void refreshCounts())
+      .subscribe();
+
+    const mohnyinChannel = mohnyinSupabase
+      .channel("mohnyin-update-news-live")
       .on("postgres_changes", { event: "*", schema: "public", table: "update_news" }, () => {
         void refreshBreakingNews();
         void loadWeatherVideo();
       })
+      .on("postgres_changes", { event: "*", schema: "public", table: "route_news" }, () => {
+        void refresh();
+      })
       .subscribe();
+
     return () => {
       unsubNotif();
       void supabase.removeChannel(channel);
+      void mohnyinSupabase.removeChannel(mohnyinChannel);
     };
   }, [refresh, refreshCounts, refreshBreakingNews, refreshTravel, loadWeatherVideo]);
 
@@ -1234,11 +1262,9 @@ function Home() {
   }, [allTravelPosts, selectedTown]);
 
   const inlineSections = sections.filter((s) => !SECTION_LINKS[s.key] && !hiddenKeys.has(s.key));
-  const routeNewsSection = inlineSections.find((s) => s.key === "route_news");
 
   return (
     <div className="min-h-screen bg-[#e8f1fb] pb-12">
-      {/* Top Greeting Bar */}
       <header className="sticky top-0 z-30 border-b border-sky-100 bg-white/95 px-3.5 py-2.5 backdrop-blur">
         <div className="mx-auto flex max-w-2xl items-center gap-2">
           <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-xl">
@@ -1272,7 +1298,6 @@ function Home() {
           </p>
         ) : null}
 
-        {/* 1. Blue Gradient Hero Card */}
         <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0284c7] via-[#1d63dc] to-[#1e40af] p-4 text-white shadow-md">
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -1345,7 +1370,6 @@ function Home() {
           </div>
         </section>
 
-        {/* 2. Top 4 Quick Actions Card */}
         <section className="rounded-3xl border border-slate-200/80 bg-white px-2 py-3.5 shadow-sm">
           <div className="grid grid-cols-4 gap-1 text-center">
             <a
@@ -1406,7 +1430,6 @@ function Home() {
           </div>
         </section>
 
-        {/* 3. ခရီးစဉ်-လက်မှတ်ခ ရှာဖွေရန် အပေါ် ဘေးတိုက်ရွေ့ (Normal Size + Tap Lightbox) */}
         {farePhotoEntries.length > 0 ? (
           <section className="overflow-hidden rounded-2xl border border-sky-200/90 bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 py-3 text-white shadow-sm">
             <style>{`
@@ -1449,7 +1472,6 @@ function Home() {
           </section>
         ) : null}
 
-        {/* Train Schedule, Guide & Ads, Train Circles & Live Board */}
         {inlineSections
           .filter((s) => s.key === "schedule")
           .map((section) => (
@@ -1459,7 +1481,6 @@ function Home() {
             </section>
           ))}
 
-        {/* 4. Audio Section & Padamyar FM Live */}
         <section id="audio" className="space-y-2.5">
           <div className="flex items-center justify-end gap-2 px-1">
             <a
@@ -1510,18 +1531,14 @@ function Home() {
           {bundle.audios.length > 0 ? <AudioSection audios={bundle.audios} /> : null}
         </section>
 
-        {/* 5. Update photo (အသုံးများသော အပေါ်မှာ ထားထားသည်) */}
-        {routeNewsSection ? (
-          <section id="route_news" className="space-y-2.5">
-            <div className="flex items-center gap-2 px-1">
-              <span className="h-5 w-1.5 rounded-full bg-blue-600" />
-              <h2 className="text-base font-extrabold text-sky-950">Update photo</h2>
-            </div>
-            <RouteNewsSection rows={bundle.routeNews ?? []} />
-          </section>
-        ) : null}
+        <section id="route_news" className="space-y-2.5">
+          <div className="flex items-center gap-2 px-1">
+            <span className="h-5 w-1.5 rounded-full bg-blue-600" />
+            <h2 className="text-base font-extrabold text-sky-950">Update photo</h2>
+          </div>
+          <RouteNewsSection rows={bundle.routeNews ?? []} />
+        </section>
 
-        {/* 6. အသုံးများသော */}
         <section className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm">
           <style>{`
             @keyframes servicesMarqueeScroll {
@@ -1583,7 +1600,6 @@ function Home() {
           </div>
         </section>
 
-        {/* Remaining Inline Sections (route_news ကို အပေါ်မှာ ပြပြီးသားမို့ ချန်ထားသည်) */}
         {inlineSections
           .filter((s) => s.key !== "schedule" && s.key !== "audio" && s.key !== "route_news")
           .map((section) => (
@@ -1595,7 +1611,6 @@ function Home() {
             </section>
           ))}
 
-        {/* 7. Mobile App Download Banner */}
         <Link
           to="/app-update"
           className="flex items-center justify-between gap-3 rounded-3xl bg-gradient-to-r from-[#0284c7] via-[#1d63dc] to-[#2563eb] px-4 py-3.5 text-white shadow-md transition active:scale-[0.98] hover:opacity-95"
@@ -1611,7 +1626,6 @@ function Home() {
           <ChevronRight className="size-5 shrink-0 text-white/90" />
         </Link>
 
-        {/* 8 & 9. Dynamic Facebook Page / Post Cards */}
         {fbPageItems.map((page, idx) => {
           const pageUrl = normalizeExternalUrl(page.website_url) || FB_DISTRICT_GUIDE_URL;
           const meta = parseFbCardMeta(page.content, pageUrl, idx);
@@ -1713,7 +1727,6 @@ function Home() {
           );
         })}
 
-        {/* 9.5 မိုးလေဝသ Card */}
         <div className="rounded-3xl border border-sky-200/80 bg-sky-50/80 p-4 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-3 min-w-0">
@@ -1825,7 +1838,6 @@ function Home() {
           </div>
         </div>
 
-        {/* 10. လမ်းညွှန် & ကြော်ငြာ */}
         <section className="space-y-3 pt-1">
           <div className="flex items-center justify-between gap-2 px-1">
             <div className="flex items-center gap-2">
@@ -1936,7 +1948,6 @@ function Home() {
           ) : null}
         </section>
 
-        {/* 11. BREAKING NEWS Section */}
         <section className="space-y-3 pt-1">
           <div className="flex items-center justify-between gap-2 px-1">
             <div className="flex items-center gap-2">
@@ -2034,7 +2045,6 @@ function Home() {
           )}
         </section>
 
-        {/* BBC News မြန်မာ */}
         {latestBbcVideo ? (
           <section className="overflow-hidden rounded-3xl border border-red-200/90 bg-white shadow-sm">
             <div className="space-y-2.5 p-3">
@@ -2112,7 +2122,6 @@ function Home() {
           </section>
         ) : null}
 
-        {/* CNI TV Channel */}
         {latestCniVideo ? (
           <section className="overflow-hidden rounded-3xl border border-rose-200/90 bg-white shadow-sm">
             <div className="space-y-2.5 p-3">
@@ -2190,7 +2199,6 @@ function Home() {
           </section>
         ) : null}
 
-        {/* Myitkyina News Journal */}
         {latestMnjVideo ? (
           <section className="overflow-hidden rounded-3xl border border-emerald-200/90 bg-white shadow-sm">
             <div className="space-y-2.5 p-3">
@@ -2268,7 +2276,6 @@ function Home() {
           </section>
         ) : null}
 
-        {/* Voice Of Myanmar */}
         {latestVomVideo ? (
           <section className="overflow-hidden rounded-3xl border border-blue-200/90 bg-white shadow-sm">
             <div className="space-y-2.5 p-3">
@@ -2346,7 +2353,6 @@ function Home() {
           </section>
         ) : null}
 
-        {/* TBH Labs */}
         {latestTbhVideo ? (
           <section className="overflow-hidden rounded-3xl border border-purple-200/90 bg-white shadow-sm">
             <div className="space-y-2.5 p-3">
@@ -2424,7 +2430,6 @@ function Home() {
           </section>
         ) : null}
 
-        {/* District Guide (@mohnyin.com) TikTok */}
         {latestTiktokPost ? (
           <section className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-sm">
             <div className="space-y-2.5 p-3">
@@ -2587,7 +2592,6 @@ function Home() {
           </section>
         ) : null}
 
-        {/* MRTV-4 Live */}
         <section className="overflow-hidden rounded-3xl border border-indigo-200/90 bg-white shadow-sm">
           <div className="space-y-2.5 p-3">
             {playingMrtv4 ? (
@@ -2692,7 +2696,6 @@ function Home() {
           </div>
         </section>
 
-        {/* Mahar Official Movies ရုပ်သံပြ Card */}
         {latestMaharVideo ? (
           <section className="overflow-hidden rounded-3xl border border-amber-200/90 bg-white shadow-sm">
             <div className="space-y-2.5 p-3">
@@ -2785,7 +2788,6 @@ function Home() {
           </section>
         ) : null}
 
-        {/* MRTV-4 နဲ့ STARLINK ကြား အမြဲဘေးတိုက်ရွေ့စာတန်း */}
         {mrtvStarlinkMarqueeItems.length > 0 ? (
           <section className="overflow-hidden rounded-2xl border border-indigo-200/90 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 py-2.5 text-white shadow-sm">
             <style>{`
@@ -2842,7 +2844,6 @@ function Home() {
           </section>
         ) : null}
 
-        {/* STARLINK wifiကုတ် ဒေတာကျန်ကြည့်ရန် */}
         {starlinkItems.length > 0 ? (
           <section className="overflow-hidden rounded-3xl border border-cyan-300/80 bg-gradient-to-r from-fuchsia-600 via-indigo-600 to-cyan-500 p-[2px] shadow-lg shadow-indigo-900/20">
             <div className="rounded-[22px] bg-slate-950/95 p-4 text-white">
@@ -2895,7 +2896,6 @@ function Home() {
 
       <MarqueeBar items={bundle.marquees} position="bottom" />
 
-      {/* Marquee Photo Lightbox Dialog */}
       <Dialog
         open={Boolean(selectedMarqueePhoto)}
         onOpenChange={(open) => {
@@ -2938,7 +2938,6 @@ function Home() {
         </DialogContent>
       </Dialog>
 
-      {/* BREAKING NEWS Reader Dialog (Horizontal Swipe, Unified Card) */}
       <Dialog
         open={selectedNewsIndex !== null && Boolean(filteredNewsPreview[selectedNewsIndex])}
         onOpenChange={(open) => {
@@ -3035,7 +3034,6 @@ function Home() {
         </DialogContent>
       </Dialog>
 
-      {/* Travel Post Detail Dialog */}
       <Dialog
         open={Boolean(selectedTravelPost)}
         onOpenChange={(open) => {
@@ -3112,7 +3110,6 @@ function Home() {
         </DialogContent>
       </Dialog>
 
-      {/* Quick Service Search Modal */}
       {searchOpen ? (
         <div
           className="fixed inset-0 z-50 flex items-start justify-center bg-black/45 p-4 pt-16 backdrop-blur-xs"
