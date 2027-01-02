@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { mohnyinSupabase } from "@/integrations/supabase/mohnyinClient";
 import type { Tables } from "@/integrations/supabase/types";
 import type { KnowledgeRow } from "./local-answer";
 
@@ -30,11 +31,14 @@ export type RouteNews = Tables<"route_news"> & {
 };
 
 export async function fetchRouteNews(): Promise<RouteNews[]> {
-  const { data, error } = await supabase
-    .from("route_news")
+  const { data, error } = await (mohnyinSupabase
+    .from("route_news" as never)
     .select("*")
     .order("created_at", { ascending: false })
-    .order("sort_order", { ascending: false });
+    .order("sort_order", { ascending: false }) as unknown as Promise<{
+    data: RouteNews[] | null;
+    error: { message: string } | null;
+  }>);
   if (error) throw new Error(error.message);
   return (data ?? []) as RouteNews[];
 }
